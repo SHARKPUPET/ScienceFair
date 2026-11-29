@@ -17,7 +17,7 @@
 <section><h2><span class="step">3</span>Review & learn</h2><p id="prediction" class="result" role="status">Start by recording a known material, then teach it to the model.</p><div class="actions"><button id="teach" class="primary" disabled>Teach this recording</button><button id="guess" disabled>Guess material</button></div><p id="modelInfo"></p>
 <details id="trainingRecordings">
   <summary>Manage training recordings</summary>
-  <p class="hint">Remove a recording if it was mislabeled or captured poorly. Changing the training examples starts a separate evaluation. Earlier test results remain available in the exports.</p>
+  <p class="hint">Change the material if a recording was mislabeled, or remove it if the sensor data is poor. Changing the training examples starts a separate evaluation. Earlier test results remain available in the exports.</p>
   <p id="trainingEmpty">No training recordings yet.</p>
   <div id="trainingTable" class="scroll" hidden>
     <table aria-label="Training recordings">
@@ -153,7 +153,31 @@ function renderTrainingRecordings() {
    const nextButton = tableBody.querySelector('button');
    (nextButton || $('trainingRecordings').querySelector('summary')).focus();
   };
-  action.appendChild(remove);
+  const changeMaterial = document.createElement('button');
+  changeMaterial.type = 'button';
+  changeMaterial.textContent = 'Change material';
+  changeMaterial.setAttribute('aria-label', 'Change material for recording ' + (index + 1) + ', currently ' + example.label);
+  changeMaterial.onclick = () => {
+   const entered = window.prompt('Correct material for recording #' + (index + 1), example.label);
+   if (entered === null) return;
+   const material = entered.trim();
+   if (!material || material.length > 100) {
+    $('trainingStatus').textContent = 'Enter a material name between 1 and 100 characters.';
+    return;
+   }
+   if (material === example.label) return;
+
+   const previousMaterial = example.label;
+   example.label = material;
+   if (completed?.mode === 'train' && example.id === completed.id && trialTaught) {
+    completed.label = material;
+    $('prediction').textContent = 'This recording is now taught as ' + material + '.';
+   }
+   const saved = persist();
+   $('trainingStatus').textContent = 'Changed recording #' + (index + 1) + ' from ' + previousMaterial + ' to ' + material + (saved ? '.' : ' for this session. Save a model backup to keep the change.');
+   tableBody.rows[learned.length - 1 - index].querySelector('button').focus();
+  };
+  action.append(changeMaterial, ' ', remove);
   row.appendChild(action);
   return row;
  });
