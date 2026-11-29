@@ -13,7 +13,13 @@
 <nav aria-label="Dashboard sections"><a href="#connection">Connect</a><a href="#recording">Record</a><a href="#results">Results</a></nav>
 <section id="connection"><h2><span class="step">1</span>Connect your sensor</h2><p>Plug in your Arduino, close Serial Monitor, and open this page in desktop Chrome or Edge.</p><div class="actions"><button id="connect" class="primary">Connect Arduino</button><button id="disconnect" disabled>Disconnect</button></div><p id="status" role="status">Disconnected</p><details><summary>Connection settings</summary><label>Baud rate<select id="baud"><option>9600</option><option selected>115200</option><option>57600</option><option>38400</option></select></label><p class="hint">Match Serial.begin() in your Arduino sketch.</p></details></section>
 <div class="grid"><section><h2>Live surface vibration</h2><div class="values"><span>Amplitude <b id="bump">—</b></span></div><canvas id="graph" aria-label="Live surface vibration amplitude graph"></canvas><p class="hint">Latest 500 readings. Move the sensor across a surface to see its response.</p><details><summary>What does this measure?</summary><p>Vibration amplitude is the absolute difference between total acceleration and a slowly changing baseline. Units match your sketch. It measures vibration, not force or surface height.</p></details></section>
-<section id="recording"><h2><span class="step">2</span>Record a material</h2><label>What would you like to do?<select id="mode"><option value="train">Train a material</option><option value="guess">Guess a material</option></select></label><p id="modeHint"></p><input id="label" aria-label="Training material name" placeholder="Material name, e.g. wood" maxlength="100"><p id="timer" role="status">Record a 10-second trial. Keep this tab visible.</p><progress id="trialProgress" value="0" max="10" aria-label="Recording progress"></progress><div class="actions"><button id="record" class="primary" disabled>Start recording</button></div><p id="notice" role="status"></p><p id="count" class="hint">0 recorded samples</p><details><summary>Recording files</summary><div class="actions"><button id="export" disabled>Export recordings CSV</button><button id="clear" class="danger">Clear recording</button></div><p class="hint">Includes raw sensor data. Clearing these recordings does not erase saved tests.</p></details></section></div>
+<section id="recording"><h2><span class="step">2</span>Record a material</h2><label>What would you like to do?<select id="mode"><option value="train">Train a material</option><option value="guess">Guess a material</option></select></label><p id="modeHint"></p>
+<fieldset id="guessOptions" hidden>
+ <legend>Include in guesses</legend>
+ <p class="hint">Uncheck any material the AI should skip.</p>
+ <div id="guessChoices" class="actions"></div>
+ <p id="guessChoicesStatus" class="hint"></p>
+</fieldset><input id="label" aria-label="Training material name" placeholder="Material name, e.g. wood" maxlength="100"><p id="timer" role="status">Record a 10-second trial. Keep this tab visible.</p><progress id="trialProgress" value="0" max="10" aria-label="Recording progress"></progress><div class="actions"><button id="record" class="primary" disabled>Start recording</button></div><p id="notice" role="status"></p><p id="count" class="hint">0 recorded samples</p><details><summary>Recording files</summary><div class="actions"><button id="export" disabled>Export recordings CSV</button><button id="clear" class="danger">Clear recording</button></div><p class="hint">Includes raw sensor data. Clearing these recordings does not erase saved tests.</p></details></section></div>
 <section><h2><span class="step">3</span>Review & learn</h2><p id="prediction" class="result" role="status">Start by recording a known material, then teach it to the model.</p><div class="actions"><button id="teach" class="primary" disabled>Teach this recording</button><button id="guess" disabled>Guess material</button></div><p id="modelInfo"></p>
 <details id="trainingRecordings">
   <summary>Manage training recordings</summary>
@@ -27,7 +33,7 @@
   </div>
   <p id="trainingStatus" role="status"></p>
 </details><p class="hint">Teach at least two materials before guessing. Aim for 3 separate training trials per material. Keep mounting, speed, and contact force consistent.</p><details><summary>Model backups & training settings</summary><div class="actions"><button id="backup">Save model backup</button><label>Restore model<input id="restore" type="file" accept=".json"></label><button id="resetModel" class="danger">Clear training examples</button></div><p class="hint">Predictions never use the material name you enter. Nearest-neighbor votes are similarity scores, not measured accuracy. Use new specimens for testing.</p></details></section>
-<section id="results"><h2>How well did it do?</h2><p>After a Guess recording, enter the real material to check the prediction and save its sensor data.</p><label>Actual material<input id="actual" list="materials" maxlength="100" placeholder="What was the material?"></label><datalist id="materials"></datalist><div class="actions"><button id="score" class="primary" disabled>Save result + recording</button></div><p id="evaluationStatus" role="status"></p><h3>Confusion matrix</h3><p class="hint">Rows = actual material. Columns = prediction. Each 10-second test adds one count. Correct guesses appear on the diagonal.</p><p id="accuracy">No scored tests yet.</p><div id="matrix" class="scroll"></div><p id="matrixEmpty" class="hint">Your matrix will appear after you save your first test result.</p><p id="storageStatus" role="status"></p>
+<section id="results"><h2>How well did it do?</h2><p>After a Guess recording, enter the real material to check the prediction and save its sensor data.</p><label>Actual material<input id="actual" list="materials" maxlength="100" placeholder="What was the material?"></label><datalist id="materials"></datalist><div class="actions"><button id="score" class="primary" disabled>Save result + recording</button></div><p id="evaluationStatus" role="status"></p><h3>Confusion matrix</h3><p id="evaluationMaterials" class="hint"></p><p class="hint">Rows = actual material. Columns = prediction. Each 10-second test adds one count. Correct guesses appear on the diagonal.</p><p id="accuracy">No scored tests yet.</p><div id="matrix" class="scroll"></div><p id="matrixEmpty" class="hint">Your matrix will appear after you save your first test result.</p><p id="storageStatus" role="status"></p>
 <details>
  <summary>Filtered confusion matrix</summary>
  <p class="hint">Uncheck materials to hide their actual test rows. If a visible material was guessed as a hidden one, that error appears in the “Hidden predictions” column.</p>
@@ -38,7 +44,7 @@
  </fieldset>
  <p id="filteredAccuracy" role="status"></p>
  <div id="filteredMatrix" class="scroll"></div>
-</details><details><summary>Download & manage test results</summary><div class="actions"><button id="exportBundle">Download results + recordings (JSON)</button><button id="exportTests">Export test results CSV</button><button id="exportTestSamples">Export test sensor data CSV</button><button id="clearTests" class="danger">Clear this model’s test results</button></div><p class="hint">The matrix uses the current training examples only. Changing training starts a separate evaluation; archived results remain in exports. Older saved results may have no attached sensor data. Results do not train the model.</p></details></section>
+</details><details><summary>Download & manage test results</summary><div class="actions"><button id="exportBundle">Download results + recordings (JSON)</button><button id="exportTests">Export test results CSV</button><button id="exportTestSamples">Export test sensor data CSV</button><button id="clearTests" class="danger">Clear this model’s test results</button></div><p class="hint">The matrix uses the current training examples and included materials. Each combination has its own evaluation; archived results remain in exports. Older saved results may have no attached sensor data. Results do not train the model.</p></details></section>
 <section><h2>Watch the AI work</h2><p id="aiStage" role="status">Ready to collect data.</p><details><summary>Live processing log</summary><p class="hint">Actual events and numerical results. The model collects data first and classifies after 10 seconds.</p><pre id="aiActivity" aria-label="AI processing log"></pre><button id="clearActivity">Clear activity log</button></details></section>
 </div>
 <section id="advanced" role="tabpanel" aria-labelledby="advancedTab" tabindex="0" hidden><h2>Advanced tools</h2><p>Look inside your recordings and the classifier. These readings help you check the experiment before comparing materials.</p><h3>Sensor diagnostics</h3><div id="diagnostics"></div><p class="hint">Sample rate estimates use device timestamps when available, otherwise browser arrival times. USB buffering can affect arrival timing.</p><h3>Latest raw readings</h3><div class="scroll"><table><thead><tr><th>Time (s)</th><th>X</th><th>Y</th><th>Z</th><th>Vibration</th></tr></thead><tbody id="rawReadings"></tbody></table></div><h3>Last completed recording’s features</h3><p id="featureEmpty">Complete a recording to see its numerical features.</p><div class="scroll"><table><tbody id="featureValues"></tbody></table></div><details><summary>Show the running AI source code</summary><pre id="aiSource"></pre></details><div class="actions"><button id="downloadActivity">Download AI activity log</button></div><h3>Serial format & connection messages</h3><p class="hint">Supported lines: x,y,z or microseconds,x,y,z. The earlier microseconds,fsr,x,y,z format also works; its FSR column is ignored. Labelled output such as X:0.1 Y:0.2 Z:1.0 is also accepted.</p><div id="log" role="log"></div><p class="hint">Training and prediction run locally in this browser. Arduino deployment is a later step.</p></section>
@@ -50,6 +56,8 @@ let lastAIProgress=0;
 function aiEvent(stage,data){$('aiStage').textContent=stage;const entry=new Date().toLocaleTimeString()+' · '+stage+(data===undefined?'':'\n'+JSON.stringify(data,null,2));$('aiActivity').textContent=($('aiActivity').textContent+'\n'+entry).slice(-24000);$('aiActivity').scrollTop=$('aiActivity').scrollHeight;}
 
 let trialMode='train';
+let trialGuessExamples = null;
+const excludedGuessMaterials = new Set();
 let recordingStart=0,trialRows=[],completed=null,learned=[],trialTaught=false;
 let testResults=[],testsUnsaved=false;
 const hiddenMatrixMaterials = new Set();
@@ -57,7 +65,7 @@ const TEST_KEY='surface-vibration-tests-v1';
 const MODEL_KEY='surface-vibration-model-v1';
 let port,reader,task,closing=false,connecting=false,recording=false,rows=[],points=[],lastData=0,trial='',label='',start=performance.now();
 function log(s){$('notice').textContent=s;$('log').textContent=($('log').textContent+'\n'+s).split('\n').slice(-12).join('\n');}
-function ui(){$('trialProgress').value=recording?Math.min(10,(performance.now()-recordingStart)/1000):completed?10:0;evaluationControls();const guessing=$('mode').value==='guess';$('mode').disabled=recording;$('label').hidden=guessing;$('modeHint').textContent=guessing?'Record an unknown material for 10 seconds. No label needed; its guess appears automatically.':'Enter the known material name, record 10 seconds, then click Teach this recording.';$('teach').hidden=guessing;$('guess').disabled=recording||!completed;$('connect').disabled=!!port||connecting||closing;$('disconnect').disabled=!port||closing;$('baud').disabled=!!port||connecting;$('record').disabled=!port||closing;$('record').textContent=recording?'Cancel trial':guessing?'Record & guess · 10 seconds':'Record training example · 10 seconds';$('label').disabled=recording;$('export').disabled=!rows.length;$('count').textContent=(recording?'Recording · ':'')+rows.length+' recorded samples';}
+function ui(){$('trialProgress').value=recording?Math.min(10,(performance.now()-recordingStart)/1000):completed?10:0;evaluationControls();const guessing=$('mode').value==='guess';$('mode').disabled=recording;$('guessOptions').hidden=!guessing;$('guessOptions').disabled=recording;$('label').hidden=guessing;$('modeHint').textContent=guessing?'Record an unknown material for 10 seconds. No label needed; its guess appears automatically.':'Enter the known material name, record 10 seconds, then click Teach this recording.';$('teach').hidden=guessing;$('guess').disabled=recording||!completed;$('connect').disabled=!!port||connecting||closing;$('disconnect').disabled=!port||closing;$('baud').disabled=!!port||connecting;$('record').disabled=!port||closing;$('record').textContent=recording?'Cancel trial':guessing?'Record & guess · 10 seconds':'Record training example · 10 seconds';$('label').disabled=recording;$('export').disabled=!rows.length;$('count').textContent=(recording?'Recording · ':'')+rows.length+' recorded samples';}
 function parse(line){
  const nums='([+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?)';
  const matches=['x','y','z'].map(k=>line.match(new RegExp('\\b'+k+'\\s*[:=]\\s*'+nums,'i')));
@@ -84,7 +92,14 @@ $('record').onclick=()=>{
  if(rows.length>=100000){log('Export and clear data first.');return;}
  trialMode=$('mode').value;label=trialMode==='train'?$('label').value.trim():'';
  if(trialMode==='train'&&!label){log('Enter a material name for training.');$('label').focus();return;}
- if(trialMode==='guess'&&new Set(learned.map(e=>e.label)).size<2){log('Teach at least two different materials first, or restore your model backup.');return;}
+ const candidates = trialMode === 'guess' ? guessExamples() : [];
+ if (trialMode === 'guess' && new Set(candidates.map(example => example.label)).size < 2) {
+  log('Include at least two trained materials to start guessing.');
+  return;
+ }
+ trialGuessExamples = trialMode === 'guess'
+  ? candidates.map(({id, label, features}) => ({id, label, features: [...features]}))
+  : null;
  $('notice').textContent='';trial=new Date().toISOString();trialRows=[];completed=null;trialTaught=false;$('actual').value='';$('teach').disabled=true;
  recordingStart=performance.now();lastAIProgress=recordingStart;recording=true;aiEvent('Collecting 10 seconds of sensor data',{mode:trialMode,trainingExamples:learned.length});$('prediction').textContent=trialMode==='guess'?'Recording… prediction will appear after 10 seconds.':'Recording training example for '+label+'…';ui();
 };
@@ -105,8 +120,8 @@ function features(samples){
  aiEvent('Features calculated',Object.fromEntries(['mean','standardDeviation','percentile10','median','percentile90','percentile99','rms','burstsPerSecond'].map((name,i)=>[name,result[i]])));
  return result;
 }
-function classify(f){
- const examples=learned.filter(e=>!completed||e.id!==completed.id);
+function classify(f, candidates=guessExamples()){
+ const examples=candidates.filter(e=>!completed||e.id!==completed.id);
  const labels=new Set(examples.map(e=>e.label));if(labels.size<2){aiEvent('Cannot classify: teach at least two materials');return null;}
  aiEvent('Comparing with training examples',{examples:examples.length,materials:labels.size});
  const means=f.map((_,j)=>examples.reduce((sum,e)=>sum+e.features[j],0)/examples.length);
@@ -120,10 +135,14 @@ function classify(f){
 function predict(f){
  let winner;
  if(completed?.mode==='guess'){
-  if(!completed.prediction){winner=classify(f);if(winner)completed.prediction={label:winner,model:modelSignature(),time:new Date().toISOString()};}
+  if (!completed.prediction) {
+   const candidates = trialGuessExamples ?? guessExamples();
+   winner = classify(f, candidates);
+   if (winner) completed.prediction = {label: winner, model: modelSignature(candidates), time: new Date().toISOString()};
+  }
   winner=completed.prediction?.label;if(winner)aiEvent('Using locked test prediction',{material:winner});
  }else winner=classify(f);
- return winner?'Closest learned material: '+winner+'. Confirm the actual material below to score this test.':'Teach at least two different materials before predicting.';
+ return winner?'Closest learned material: '+winner+'. Confirm the actual material below to score this test.':'Include at least two trained materials before predicting.';
 }
 function finishTrial(){
  if(!recording)return;recording=false;
@@ -134,7 +153,7 @@ function finishTrial(){
  $('prediction').textContent=trialMode==='guess'?predict(completed.features):'Training recording ready for '+label+'. Click Teach this recording to save it.';$('teach').disabled=trialMode!=='train';ui();
 }
 function validModel(m){return m&&m.version===1&&Array.isArray(m.examples)&&m.examples.length<=2000&&m.examples.every(e=>typeof e.label==='string'&&e.label.trim().length>0&&e.label.length<=100&&Array.isArray(e.features)&&e.features.length===8&&e.features.every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0));}
-function modelInfo(){renderEvaluation();renderTrainingRecordings();const counts=new Map();for(const e of learned)counts.set(e.label,(counts.get(e.label)||0)+1);$('modelInfo').textContent=learned.length?Array.from(counts,([k,v])=>k+': '+v+' trials').join(' · '):'No training examples yet.';}
+function modelInfo(){renderGuessChoices();renderEvaluation();renderTrainingRecordings();const counts=new Map();for(const e of learned)counts.set(e.label,(counts.get(e.label)||0)+1);$('modelInfo').textContent=learned.length?Array.from(counts,([k,v])=>k+': '+v+' trials').join(' · '):'No training examples yet.';}
 function renderTrainingRecordings() {
  const tableBody = $('trainingRows');
  const dateFormat = new Intl.DateTimeFormat(undefined, {dateStyle: 'medium', timeStyle: 'medium'});
@@ -220,7 +239,39 @@ $('backup').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(
 $('restore').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>5000000)throw Error('Backup is too large.');const m=JSON.parse(await file.text());if(!validModel(m))throw Error('Invalid or incompatible model backup.');if(learned.length&&!confirm('Replace current training examples with this backup?'))return;learned=m.examples;persist();$('prediction').textContent='Model restored. Record a fresh test trial.';}catch(error){log(error.message);}finally{e.target.value='';}};
 $('resetModel').onclick=()=>{if(confirm('Delete all training examples? Save a backup first.')){learned=[];persist();$('prediction').textContent='Training examples cleared.';}};
 
-function modelSignature(){return JSON.stringify(learned.map(e=>[e.label,e.features]));}
+function guessExamples() {
+ return learned.filter(example => !excludedGuessMaterials.has(example.label));
+}
+function modelSignature(examples = guessExamples()) {
+ return JSON.stringify(examples.map(example => [example.label, example.features]));
+}
+function updateGuessChoicesStatus() {
+ const count = new Set(guessExamples().map(example => example.label)).size;
+ $('guessChoicesStatus').textContent = count < 2
+  ? 'Include at least two trained materials to start guessing.'
+  : count + ' materials included in guesses.';
+}
+function renderGuessChoices() {
+ const materials = [...new Set(learned.map(example => example.label))].sort();
+ const controls = materials.map(material => {
+  const label = document.createElement('label');
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  checkbox.style.display = 'inline';
+  checkbox.checked = !excludedGuessMaterials.has(material);
+  checkbox.onchange = () => {
+   if (checkbox.checked) excludedGuessMaterials.delete(material);
+   else excludedGuessMaterials.add(material);
+   $('notice').textContent = '';
+   updateGuessChoicesStatus();
+   renderEvaluation();
+  };
+  label.append(checkbox, ' ' + material);
+  return label;
+ });
+ $('guessChoices').replaceChildren(...controls);
+ updateGuessChoicesStatus();
+}
 function evaluationControls(){
  const valid=completed?.mode==='guess'&&completed.prediction&&!recording;
  const scored=valid&&testResults.some(t=>t.id===completed.id);
@@ -313,12 +364,21 @@ function renderMatrixFilters(results) {
  renderFilteredEvaluation(results);
 }
 function renderEvaluation(){
- const results=testResults.filter(t=>t.model===modelSignature()),data=matrixData(results);
+ const candidates = guessExamples();
+ const signature = modelSignature(candidates);
+ const activeMaterials = [...new Set(candidates.map(example => example.label))].sort();
+ $('evaluationMaterials').textContent = activeMaterials.length
+  ? 'Materials included in this evaluation · ' + activeMaterials.join(', ')
+  : 'Include trained materials to view their evaluation.';
+ const results=testResults.filter(t=>t.model===signature),data=matrixData(results);
  $('accuracy').textContent=data.total?accuracyText(data):'No scored tests for this model yet.';
  renderMatrix($('matrix'), data, 'Full confusion matrix');
  $('matrixEmpty').hidden=!!data.total;
  renderMatrixFilters(results);
  const options=[...new Set(learned.map(e=>e.label))].sort().map(l=>{const o=document.createElement('option');o.value=l;return o;});$('materials').replaceChildren(...options);
+ if (!recording && completed?.prediction && completed.prediction.model !== signature) {
+  $('evaluationMaterials').textContent += ' · The last prediction used a different set of training examples.';
+ }
  $('exportTests').disabled=!testResults.length;$('exportBundle').disabled=!testResults.length;$('exportTestSamples').disabled=!testResults.some(t=>t.sensorData?.length);$('clearTests').disabled=!results.length;evaluationControls();
 }
 function saveTests(){
@@ -354,7 +414,7 @@ setInterval(()=>{if(!recording)return;if(Date.now()-lastData>2000){cancelTrial('
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&recording)cancelTrial('Tab hidden: trial canceled to avoid timing gaps. Keep this tab visible.');});
 
 $('clearActivity').onclick=()=>{$('aiActivity').textContent='';};
-$('aiSource').textContent=[features,classify,predict,$('teach').onclick].map(fn=>fn.toString()).join('\n\n');
+$('aiSource').textContent=[features,guessExamples,classify,predict,$('teach').onclick].map(fn=>fn.toString()).join('\n\n');
 
 function refreshDiagnostics(){
  $('trialProgress').value=recording?Math.min(10,(performance.now()-recordingStart)/1000):completed?10:0;
