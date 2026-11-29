@@ -24,4 +24,6 @@ Keep sensor mounting, scan speed, and contact force consistent. The Advanced tab
 7. The dashboard gained a clearer workflow, a recording progress bar, and an Advanced view. Advanced then moved into its own tab beside Dashboard.
 8. Training management gained individual removal and the ability to change a recording's material label.
 
+9. A separate filtered confusion matrix gained material checkboxes. Errors that predict a hidden material appear in a shared column so visible materials' accuracy still includes those errors.
+
 The included sketch is a compatible recreation from the I²C and serial setup described in this project. The dashboard was tested with simulated readings. Physical Arduino validation and moving the classifier onto a microcontroller are future work.
