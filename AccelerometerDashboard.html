@@ -27,7 +27,18 @@
   </div>
   <p id="trainingStatus" role="status"></p>
 </details><p class="hint">Teach at least two materials before guessing. Aim for 3 separate training trials per material. Keep mounting, speed, and contact force consistent.</p><details><summary>Model backups & training settings</summary><div class="actions"><button id="backup">Save model backup</button><label>Restore model<input id="restore" type="file" accept=".json"></label><button id="resetModel" class="danger">Clear training examples</button></div><p class="hint">Predictions never use the material name you enter. Nearest-neighbor votes are similarity scores, not measured accuracy. Use new specimens for testing.</p></details></section>
-<section id="results"><h2>How well did it do?</h2><p>After a Guess recording, enter the real material to check the prediction and save its sensor data.</p><label>Actual material<input id="actual" list="materials" maxlength="100" placeholder="What was the material?"></label><datalist id="materials"></datalist><div class="actions"><button id="score" class="primary" disabled>Save result + recording</button></div><p id="evaluationStatus" role="status"></p><h3>Confusion matrix</h3><p class="hint">Rows = actual material. Columns = prediction. Each 10-second test adds one count. Correct guesses appear on the diagonal.</p><p id="accuracy">No scored tests yet.</p><div id="matrix" class="scroll"></div><p id="matrixEmpty" class="hint">Your matrix will appear after you save your first test result.</p><p id="storageStatus" role="status"></p><details><summary>Download & manage test results</summary><div class="actions"><button id="exportBundle">Download results + recordings (JSON)</button><button id="exportTests">Export test results CSV</button><button id="exportTestSamples">Export test sensor data CSV</button><button id="clearTests" class="danger">Clear this model’s test results</button></div><p class="hint">The matrix uses the current training examples only. Changing training starts a separate evaluation; archived results remain in exports. Older saved results may have no attached sensor data. Results do not train the model.</p></details></section>
+<section id="results"><h2>How well did it do?</h2><p>After a Guess recording, enter the real material to check the prediction and save its sensor data.</p><label>Actual material<input id="actual" list="materials" maxlength="100" placeholder="What was the material?"></label><datalist id="materials"></datalist><div class="actions"><button id="score" class="primary" disabled>Save result + recording</button></div><p id="evaluationStatus" role="status"></p><h3>Confusion matrix</h3><p class="hint">Rows = actual material. Columns = prediction. Each 10-second test adds one count. Correct guesses appear on the diagonal.</p><p id="accuracy">No scored tests yet.</p><div id="matrix" class="scroll"></div><p id="matrixEmpty" class="hint">Your matrix will appear after you save your first test result.</p><p id="storageStatus" role="status"></p>
+<details>
+ <summary>Filtered confusion matrix</summary>
+ <p class="hint">Uncheck materials to hide their actual test rows. If a visible material was guessed as a hidden one, that error appears in the “Hidden predictions” column.</p>
+ <fieldset>
+  <legend>Show materials</legend>
+  <div id="matrixFilters" class="actions"></div>
+  <button type="button" id="showAllMaterials">Show all materials</button>
+ </fieldset>
+ <p id="filteredAccuracy" role="status"></p>
+ <div id="filteredMatrix" class="scroll"></div>
+</details><details><summary>Download & manage test results</summary><div class="actions"><button id="exportBundle">Download results + recordings (JSON)</button><button id="exportTests">Export test results CSV</button><button id="exportTestSamples">Export test sensor data CSV</button><button id="clearTests" class="danger">Clear this model’s test results</button></div><p class="hint">The matrix uses the current training examples only. Changing training starts a separate evaluation; archived results remain in exports. Older saved results may have no attached sensor data. Results do not train the model.</p></details></section>
 <section><h2>Watch the AI work</h2><p id="aiStage" role="status">Ready to collect data.</p><details><summary>Live processing log</summary><p class="hint">Actual events and numerical results. The model collects data first and classifies after 10 seconds.</p><pre id="aiActivity" aria-label="AI processing log"></pre><button id="clearActivity">Clear activity log</button></details></section>
 </div>
 <section id="advanced" role="tabpanel" aria-labelledby="advancedTab" tabindex="0" hidden><h2>Advanced tools</h2><p>Look inside your recordings and the classifier. These readings help you check the experiment before comparing materials.</p><h3>Sensor diagnostics</h3><div id="diagnostics"></div><p class="hint">Sample rate estimates use device timestamps when available, otherwise browser arrival times. USB buffering can affect arrival timing.</p><h3>Latest raw readings</h3><div class="scroll"><table><thead><tr><th>Time (s)</th><th>X</th><th>Y</th><th>Z</th><th>Vibration</th></tr></thead><tbody id="rawReadings"></tbody></table></div><h3>Last completed recording’s features</h3><p id="featureEmpty">Complete a recording to see its numerical features.</p><div class="scroll"><table><tbody id="featureValues"></tbody></table></div><details><summary>Show the running AI source code</summary><pre id="aiSource"></pre></details><div class="actions"><button id="downloadActivity">Download AI activity log</button></div><h3>Serial format & connection messages</h3><p class="hint">Supported lines: x,y,z or microseconds,x,y,z. The earlier microseconds,fsr,x,y,z format also works; its FSR column is ignored. Labelled output such as X:0.1 Y:0.2 Z:1.0 is also accepted.</p><div id="log" role="log"></div><p class="hint">Training and prediction run locally in this browser. Arduino deployment is a later step.</p></section>
@@ -41,6 +52,7 @@ function aiEvent(stage,data){$('aiStage').textContent=stage;const entry=new Date
 let trialMode='train';
 let recordingStart=0,trialRows=[],completed=null,learned=[],trialTaught=false;
 let testResults=[],testsUnsaved=false;
+const hiddenMatrixMaterials = new Set();
 const TEST_KEY='surface-vibration-tests-v1';
 const MODEL_KEY='surface-vibration-model-v1';
 let port,reader,task,closing=false,connecting=false,recording=false,rows=[],points=[],lastData=0,trial='',label='',start=performance.now();
@@ -216,19 +228,96 @@ function evaluationControls(){
  $('actual').disabled=!valid||scored;
  $('evaluationStatus').textContent=scored?'Result saved in this session with its available recording. Download a backup to keep it.':valid?'Prediction is locked. Enter the actual material to score it.':'Complete a Guess trial to add a test result.';
 }
-function matrixData(results){
- const labels=[...new Set(results.flatMap(t=>[t.actual,t.predicted]))].sort();
- const cells=labels.map(a=>labels.map(p=>results.filter(t=>t.actual===a&&t.predicted===p).length));
- return {labels,cells,correct:results.filter(t=>t.actual===t.predicted).length,total:results.length};
+function matrixLabels(results) {
+ return [...new Set(results.flatMap(test => [test.actual, test.predicted]))].sort();
+}
+function matrixData(results, hidden = new Set()) {
+ const labels = matrixLabels(results).filter(label => !hidden.has(label));
+ const visible = results.filter(test => !hidden.has(test.actual));
+ const columns = [...labels];
+ if (visible.some(test => hidden.has(test.predicted))) columns.push(null);
+
+ const rowIndex = new Map(labels.map((label, index) => [label, index]));
+ const columnIndex = new Map(columns.map((label, index) => [label, index]));
+ const cells = labels.map(() => columns.map(() => 0));
+ for (const test of visible) {
+  const prediction = hidden.has(test.predicted) ? null : test.predicted;
+  cells[rowIndex.get(test.actual)][columnIndex.get(prediction)]++;
+ }
+ return {labels, columns, cells, correct: visible.filter(test => test.actual === test.predicted).length, total: visible.length};
+}
+function accuracyText(data) {
+ return `${data.correct} / ${data.total} correct · ${(100 * data.correct / data.total).toFixed(1)}% observed test accuracy`;
+}
+function renderMatrix(container, data, name) {
+ if (!data.total) {
+  container.replaceChildren();
+  return;
+ }
+
+ const table = document.createElement('table');
+ table.setAttribute('aria-label', name);
+ function cell(row, text, scope, color) {
+  const element = document.createElement(scope ? 'th' : 'td');
+  element.textContent = text;
+  if (scope) element.scope = scope;
+  element.style.cssText = 'padding:12px;border:1px solid #53657c;text-align:center';
+  if (color) element.style.background = color;
+  row.appendChild(element);
+ }
+
+ const head = table.insertRow();
+ cell(head, 'Actual ↓ / Predicted →', 'col');
+ for (const label of data.columns) cell(head, label ?? 'Hidden predictions', 'col');
+ data.labels.forEach((label, i) => {
+  const row = table.insertRow();
+  cell(row, label, 'row');
+  data.cells[i].forEach((count, j) => {
+   const color = count ? (label === data.columns[j] ? '#176253' : '#753b46') : '';
+   cell(row, count, null, color);
+  });
+ });
+ container.replaceChildren(table);
+}
+function renderFilteredEvaluation(results) {
+ const data = matrixData(results, hiddenMatrixMaterials);
+ const hiddenCount = results.length - data.total;
+ $('filteredAccuracy').textContent = data.total
+  ? `${accuracyText(data)} · ${hiddenCount} of ${results.length} tests hidden`
+  : results.length ? `No visible tests · ${hiddenCount} of ${results.length} tests hidden` : 'Save a test to choose which materials to show.';
+ renderMatrix($('filteredMatrix'), data, 'Filtered confusion matrix');
+}
+function renderMatrixFilters(results) {
+ const labels = matrixLabels(results);
+ const inputs = labels.map(material => {
+  const label = document.createElement('label');
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.style.display = 'inline';
+  input.checked = !hiddenMatrixMaterials.has(material);
+  input.onchange = () => {
+   if (input.checked) hiddenMatrixMaterials.delete(material);
+   else hiddenMatrixMaterials.add(material);
+   renderFilteredEvaluation(results);
+  };
+  label.append(input, ' ' + material);
+  return label;
+ });
+ $('matrixFilters').replaceChildren(...inputs);
+ $('showAllMaterials').disabled = !labels.length;
+ $('showAllMaterials').onclick = () => {
+  hiddenMatrixMaterials.clear();
+  for (const input of $('matrixFilters').querySelectorAll('input')) input.checked = true;
+  renderFilteredEvaluation(results);
+ };
+ renderFilteredEvaluation(results);
 }
 function renderEvaluation(){
  const results=testResults.filter(t=>t.model===modelSignature()),data=matrixData(results);
- $('accuracy').textContent=data.total?`${data.correct} / ${data.total} correct · ${(100*data.correct/data.total).toFixed(1)}% observed test accuracy`:'No scored tests for this model yet.';
- const table=document.createElement('table');table.style.borderCollapse='collapse';
- function cell(row,text,header=false,color=''){const c=document.createElement(header?'th':'td');c.textContent=text;c.style.cssText='padding:12px;border:1px solid #53657c;text-align:center;'+(color?'background:'+color:'');row.appendChild(c);}
- const head=document.createElement('tr');cell(head,'Actual ↓ / Predicted →',true);data.labels.forEach(l=>cell(head,l,true));table.appendChild(head);
- data.labels.forEach((label,i)=>{const row=document.createElement('tr');cell(row,label,true);data.cells[i].forEach((count,j)=>cell(row,count,false,count?(i===j?'#176253':'#753b46'):''));table.appendChild(row);});
- $('matrix').replaceChildren(...(data.total?[table]:[]));$('matrixEmpty').hidden=!!data.total;
+ $('accuracy').textContent=data.total?accuracyText(data):'No scored tests for this model yet.';
+ renderMatrix($('matrix'), data, 'Full confusion matrix');
+ $('matrixEmpty').hidden=!!data.total;
+ renderMatrixFilters(results);
  const options=[...new Set(learned.map(e=>e.label))].sort().map(l=>{const o=document.createElement('option');o.value=l;return o;});$('materials').replaceChildren(...options);
  $('exportTests').disabled=!testResults.length;$('exportBundle').disabled=!testResults.length;$('exportTestSamples').disabled=!testResults.some(t=>t.sensorData?.length);$('clearTests').disabled=!results.length;evaluationControls();
 }
