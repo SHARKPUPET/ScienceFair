@@ -18,6 +18,7 @@
  <legend>Include in guesses</legend>
  <p class="hint">Uncheck any material the AI should skip.</p>
  <div id="guessChoices" class="actions"></div>
+ <button type="button" id="resetGuessChoices" disabled>Reset guess selection</button>
  <p id="guessChoicesStatus" class="hint"></p>
 </fieldset><input id="label" aria-label="Training material name" placeholder="Material name, e.g. wood" maxlength="100"><p id="timer" role="status">Record a 10-second trial. Keep this tab visible.</p><progress id="trialProgress" value="0" max="10" aria-label="Recording progress"></progress><div class="actions"><button id="record" class="primary" disabled>Start recording</button></div><p id="notice" role="status"></p><p id="count" class="hint">0 recorded samples</p><details><summary>Recording files</summary><div class="actions"><button id="export" disabled>Export recordings CSV</button><button id="clear" class="danger">Clear recording</button></div><p class="hint">Includes raw sensor data. Clearing these recordings does not erase saved tests.</p></details></section></div>
 <section><h2><span class="step">3</span>Review & learn</h2><p id="prediction" class="result" role="status">Start by recording a known material, then teach it to the model.</p><div class="actions"><button id="teach" class="primary" disabled>Teach this recording</button><button id="guess" disabled>Guess material</button></div><p id="modelInfo"></p>
@@ -247,10 +248,18 @@ function modelSignature(examples = guessExamples()) {
 }
 function updateGuessChoicesStatus() {
  const count = new Set(guessExamples().map(example => example.label)).size;
+ $('resetGuessChoices').disabled = !excludedGuessMaterials.size;
  $('guessChoicesStatus').textContent = count < 2
   ? 'Include at least two trained materials to start guessing.'
   : count + ' materials included in guesses.';
 }
+$('resetGuessChoices').onclick = () => {
+ excludedGuessMaterials.clear();
+ for (const checkbox of $('guessChoices').querySelectorAll('input')) checkbox.checked = true;
+ $('notice').textContent = '';
+ updateGuessChoicesStatus();
+ renderEvaluation();
+};
 function renderGuessChoices() {
  const materials = [...new Set(learned.map(example => example.label))].sort();
  const controls = materials.map(material => {
