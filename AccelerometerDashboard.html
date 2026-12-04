@@ -20,7 +20,10 @@
  <div id="guessChoices" class="actions"></div>
  <button type="button" id="resetGuessChoices" disabled>Reset guess selection</button>
  <p id="guessChoicesStatus" class="hint"></p>
-</fieldset><input id="label" aria-label="Training material name" placeholder="Material name, e.g. wood" maxlength="100"><p id="timer" role="status">Record a 10-second trial. Keep this tab visible.</p><progress id="trialProgress" value="0" max="10" aria-label="Recording progress"></progress><div class="actions"><button id="record" class="primary" disabled>Start recording</button></div><p id="notice" role="status"></p><p id="count" class="hint">0 recorded samples</p><details><summary>Recording files</summary><div class="actions"><button id="export" disabled>Export recordings CSV</button><button id="clear" class="danger">Clear recording</button></div><p class="hint">Includes raw sensor data. Clearing these recordings does not erase saved tests.</p></details></section></div>
+</fieldset><input id="label" aria-label="Training material name" placeholder="Material name, e.g. wood" maxlength="100"><p id="timer" role="status">Record a 10-second trial. Keep this tab visible.</p><progress id="trialProgress" value="0" max="10" aria-label="Recording progress"></progress><div class="actions"><button id="record" class="primary" disabled>Start recording</button></div><p id="notice" role="status"></p><p id="count" class="hint">0 recorded samples</p><details id="recordingFiles"><summary>Recording files</summary><div class="actions"><button id="export" disabled>Export recordings CSV</button><button id="clear" class="danger">Clear recording</button></div><p class="hint">Download a CSV for each trial below. Saved test recordings stay available after reload. Export other recordings before closing the page.</p>
+<p id="recordingFilesEmpty" class="hint">No recordings available yet.</p>
+<ul id="recordingDownloads"></ul>
+</details></section></div>
 <section><h2><span class="step">3</span>Review & learn</h2><p id="prediction" class="result" role="status">Start by recording a known material, then teach it to the model.</p><div class="actions"><button id="teach" class="primary" disabled>Teach this recording</button><button id="guess" disabled>Guess material</button></div><p id="modelInfo"></p>
 <details id="trainingRecordings">
   <summary>Manage training recordings</summary>
@@ -106,10 +109,10 @@ $('record').onclick=()=>{
 };
 function field(s){return '"'+String(s).replace(/"/g,'""')+'"';}
 $('export').onclick=()=>{const csv='trial_id,mode,material,received_seconds,device_timestamp,bump_strength,x,y,z\n'+rows.map(s=>[field(s.trial),field(s.mode),field(s.label),s.t,s.device??'',s.bump,s.x,s.y,s.z].join(',')).join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='accelerometer-'+Date.now()+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);};
-$('clear').onclick=()=>{if(rows.length&&!confirm('Clear recorded data? Export first to keep it.'))return;rows=[];recording=false;completed=null;trialRows=[];$('teach').disabled=true;ui();};
+$('clear').onclick=()=>{if(rows.length&&!confirm('Clear recorded data? Export first to keep it.'))return;rows=[];recording=false;completed=null;trialRows=[];$('teach').disabled=true;ui();renderRecordingDownloads();};
 setInterval(()=>{if(port&&lastData&&Date.now()-lastData>2000)$('status').textContent='Connected · no recent readings';if($('dashboard').hidden)return;const canvas=$('graph'),w=canvas.clientWidth,h=280,r=devicePixelRatio||1;if(canvas.width!==Math.round(w*r)||canvas.height!==h*r){canvas.width=Math.round(w*r);canvas.height=h*r;}const c=canvas.getContext('2d');c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,w,h);let lo=0,hi=0.05;for(const p of points)hi=Math.max(hi,p.bump);hi*=1.1;c.font='12px system-ui';for(let i=0;i<=4;i++){const y=15+i*55;c.strokeStyle='#35455b';c.beginPath();c.moveTo(60,y);c.lineTo(w-10,y);c.stroke();c.fillStyle='#b8c8dd';c.fillText((hi-i*(hi-lo)/4).toFixed(2),0,y+4);}if(points.length<2)return;const t0=points[0].t,span=Math.max(.001,points.at(-1).t-t0);['bump'].forEach((k,index)=>{c.strokeStyle=['#6edee6','#ffd080','#c3a1ff'][index];c.beginPath();points.forEach((p,i)=>{const x=60+(p.t-t0)/span*(w-70),y=15+(hi-p[k])/(hi-lo)*220;i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();});c.fillText('0 s',60,265);c.fillText(span.toFixed(1)+' s',w-65,265);},100);
 
-function cancelTrial(message){aiEvent('Recording canceled',message);recording=false;completed=null;$('teach').disabled=true;$('timer').textContent=message;log(message);ui();}
+function cancelTrial(message){aiEvent('Recording canceled',message);recording=false;completed=null;$('teach').disabled=true;$('timer').textContent=message;log(message);ui();renderRecordingDownloads();}
 function features(samples){
  aiEvent('Extracting vibration features',{samples:samples.length});
  const a=samples.map(s=>s.bump),n=a.length,sorted=[...a].sort((x,y)=>x-y);
@@ -151,10 +154,10 @@ function finishTrial(){
  if(span<9.5||trialRows.length<100||Date.now()-lastData>2000){cancelTrial('Incomplete trial: need about 10 seconds of continuous readings. Try again.');return;}
  completed={id:trial,mode:trialMode,label,features:features(trialRows),samples:trialRows.length,duration:span,sensorData:trialRows.map(({t,device,x,y,z,bump})=>({t,device,x,y,z,bump}))};
  $('timer').textContent='Complete: '+trialRows.length+' readings over '+span.toFixed(1)+' seconds.';
- $('prediction').textContent=trialMode==='guess'?predict(completed.features):'Training recording ready for '+label+'. Click Teach this recording to save it.';$('teach').disabled=trialMode!=='train';ui();
+ $('prediction').textContent=trialMode==='guess'?predict(completed.features):'Training recording ready for '+label+'. Click Teach this recording to save it.';$('teach').disabled=trialMode!=='train';ui();renderRecordingDownloads();
 }
 function validModel(m){return m&&m.version===1&&Array.isArray(m.examples)&&m.examples.length<=2000&&m.examples.every(e=>typeof e.label==='string'&&e.label.trim().length>0&&e.label.length<=100&&Array.isArray(e.features)&&e.features.length===8&&e.features.every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0));}
-function modelInfo(){renderGuessChoices();renderEvaluation();renderTrainingRecordings();const counts=new Map();for(const e of learned)counts.set(e.label,(counts.get(e.label)||0)+1);$('modelInfo').textContent=learned.length?Array.from(counts,([k,v])=>k+': '+v+' trials').join(' · '):'No training examples yet.';}
+function modelInfo(){renderRecordingDownloads();renderGuessChoices();renderEvaluation();renderTrainingRecordings();const counts=new Map();for(const e of learned)counts.set(e.label,(counts.get(e.label)||0)+1);$('modelInfo').textContent=learned.length?Array.from(counts,([k,v])=>k+': '+v+' trials').join(' · '):'No training examples yet.';}
 function renderTrainingRecordings() {
  const tableBody = $('trainingRows');
  const dateFormat = new Intl.DateTimeFormat(undefined, {dateStyle: 'medium', timeStyle: 'medium'});
@@ -394,8 +397,62 @@ function saveTests(){
  try{localStorage.setItem(TEST_KEY,JSON.stringify(testResults));testsUnsaved=false;$('storageStatus').textContent='Results and available sensor recordings saved in this browser. Download a backup before moving or deleting this HTML file.';}
  catch{testsUnsaved=true;$('storageStatus').textContent='Browser storage is full or unavailable. New changes are only in this open page. Download results + recordings (JSON) before closing.';log($('storageStatus').textContent);}
  renderEvaluation();
+ renderRecordingDownloads();
 }
 function downloadTestFile(contents,type,name){const url=URL.createObjectURL(new Blob([contents],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}
+function availableRecordings() {
+ const recordings = new Map();
+ const trainingLabels = new Map(learned.map(example => [example.id, example.label]));
+ for (const sample of rows) {
+  if (recording && sample.trial === trial) continue;
+  if (!recordings.has(sample.trial)) {
+   recordings.set(sample.trial, {
+    id: sample.trial, mode: sample.mode,
+    material: trainingLabels.get(sample.trial) ?? sample.label, samples: []
+   });
+  }
+  recordings.get(sample.trial).samples.push(sample);
+ }
+ for (const result of testResults) {
+  if (!result.sensorData?.length) continue;
+  recordings.set(result.id, {
+   id: result.id, mode: 'guess', material: result.actual, predicted: result.predicted,
+   predictionTime: result.time, samples: result.sensorData
+  });
+ }
+ return [...recordings.values()].sort((a, b) => b.id.localeCompare(a.id));
+}
+function recordingCSV(entry) {
+ const header = 'trial_id,mode,actual_material,predicted_material,prediction_time,trial_seconds,received_seconds,device_timestamp,vibration_amplitude,x,y,z';
+ const metadata = [entry.id, entry.mode, entry.material ?? '', entry.predicted ?? '', entry.predictionTime ?? ''].map(field);
+ const first = entry.samples[0].t;
+ const readings = entry.samples.map(sample => [
+  ...metadata, sample.t - first, sample.t, sample.device ?? '', sample.bump, sample.x, sample.y, sample.z
+ ].join(','));
+ return [header, ...readings].join('\r\n');
+}
+function renderRecordingDownloads() {
+ if (!$('recordingFiles').open) return;
+ const entries = availableRecordings();
+ const items = entries.map(entry => {
+  const item = document.createElement('li');
+  const material = entry.material || 'Unlabeled test';
+  const kind = entry.mode === 'train' ? 'Training' : 'Test';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = 'Download CSV';
+  button.setAttribute('aria-label', 'Download CSV for ' + material + ', ' + entry.id);
+  button.onclick = () => {
+   const filename = entry.id.replace(/[^a-zA-Z0-9-]/g, '-');
+   downloadTestFile(recordingCSV(entry), 'text/csv', 'recording-' + filename + '.csv');
+  };
+  item.append(button, ' ' + material + ' · ' + kind + ' · ' + entry.id + ' · ' + entry.samples.length + ' readings');
+  return item;
+ });
+ $('recordingDownloads').replaceChildren(...items);
+ $('recordingFilesEmpty').hidden = entries.length > 0;
+}
+$('recordingFiles').addEventListener('toggle', renderRecordingDownloads);
 function resultsBundle(){return {version:1,exportedAt:new Date().toISOString(),sensorColumns:{t:'Seconds since serial connection (browser clock)',device:'Device timestamp as received; null when absent',x:'Acceleration X, sketch units',y:'Acceleration Y, sketch units',z:'Acceleration Z, sketch units',bump:'Derived vibration amplitude, sketch units'},notes:'Older results may have no sensor recording. Each model field contains the training labels and features used for that prediction.',results:testResults};}
 $('exportBundle').onclick=()=>downloadTestFile(JSON.stringify(resultsBundle(),null,2),'application/json','material-results-and-recordings-'+Date.now()+'.json');
 function testSensorCSV(){
