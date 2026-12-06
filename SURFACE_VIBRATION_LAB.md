@@ -50,3 +50,14 @@ The goal is to measure contact vibration for material recognition. First measure
 10. Guess mode gained candidate controls that exclude unchecked materials from classification and keep test results grouped by the training examples used.
 
 The included sketch is a compatible recreation from the I²C and serial setup described in this project. The dashboard was tested with simulated readings. Physical Arduino validation and moving the classifier onto a microcontroller are future work.
+
+## Evaluate P120 vs. P1500 in Python
+
+Export one recording CSV per trial from the dashboard, then put the files in a ZIP. Each CSV needs an `actual_material` value of `P120` or `P1500` and a `vibration_amplitude` column. Use separate trials recorded at the same sample rate so that the FFT bands represent the same frequencies.
+
+```sh
+python -m pip install numpy pandas scikit-learn
+python fft_binary_rf.py vibration_experiment.zip
+```
+
+The [evaluation script](fft_binary_rf.py) splits whole recordings into training and test sets before creating 500-sample windows. It trains a fresh random forest with ten FFT band features per window and prints window and recording confusion matrices. It writes accuracy and macro F1 to `fft_binary_rf_results.csv`. Use `--output` to choose a different destination.
