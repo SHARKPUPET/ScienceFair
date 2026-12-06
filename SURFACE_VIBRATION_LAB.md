@@ -5,13 +5,35 @@ Can a low-cost accelerometer and a browser-based classifier tell materials apart
 ## Run the current setup
 
 1. Connect the Arduino Sensor Kit accelerometer to the Arduino Uno through I²C.
-2. Install the Arduino_SensorKit library with its dependencies in Arduino IDE. Open [accelerometer.ino](arduino/accelerometer/accelerometer.ino) and upload it. The sketch sends a microsecond timestamp and three acceleration readings at 115200 baud, targeting one reading every 10 ms.
+2. Use Arduino IDE with the Arduino Uno board selected. Open [accelerometer.ino](arduino/accelerometer/accelerometer.ino) and upload it. The sketch uses Wire directly and sends timestamped integer acceleration counts at 1,000,000 baud. Firmware metadata tells the dashboard how to convert counts to g. The default capture target is 2,000 readings per second.
 3. Close Arduino Serial Monitor. Open [AccelerometerDashboard.html](AccelerometerDashboard.html) in desktop Chrome or Edge and select **Connect Arduino**.
 4. Choose **Train a material**. Name it, record for 10 seconds, and select **Teach this recording**. Collect several separate recordings per material. Use **Review & learn → Manage training recordings** to remove a poor recording or correct its material.
 5. After teaching at least two materials, choose **Guess a material**. Uncheck materials under **Include in guesses** to exclude them from predictions, then record a fresh specimen. Each set of included materials has a separate evaluation. After the prediction appears, enter the actual material and select **Save result + recording**.
 6. Read the confusion matrix with actual materials down the rows and predictions across the columns. Each saved test is one count. Keep the training examples fixed while comparing test results, and download the results and recordings for backup.
 
 Keep sensor mounting, scan speed, and contact force consistent. The Advanced tab shows sample rate, raw readings, feature values, and the classifier source. The model runs in the browser.
+
+## Sampling requirement for the next setup
+
+The v2.2.0 dashboard and new sketch target 2,000 fresh three-axis readings per second. Choose an integer rate from 100 to 2,000 Hz and click Apply rate while idle. The sensor confirms the selected rate and reports delivered rate, skipped acquisition slots, and I²C errors. The 2,000 Hz ceiling is the supported acquisition target for this implementation.
+
+Upload arduino/accelerometer/accelerometer.ino to the Uno before connecting the updated dashboard at 1,000,000 baud. It detects the LIS3DHTR at address 0x18 or 0x19, uses 400 kHz I²C, and checks data-ready before reading all axes. No external sensor library is required.
+
+High-speed acquisition uses the LIS3DHTR's 5.376 kHz low-power mode at 8-bit resolution and ±2 g, with approximately 0.016 g per count. The firmware reads the latest available sensor measurement at the requested interval. It deliberately skips intermediate sensor conversions. Sensor bandwidth and aliasing must be considered for frequency analysis, especially at reduced output rates. This is a readout schedule rather than a sensor ODR of exactly 2 kHz. Device timestamps describe acquisition timing. Confirm the physical delivered rate and quantization are suitable for the vibration being studied.
+
+A 10-second 2,000 Hz trial targets 20,000 readings. The dashboard rejects trials below 95% of the selected count or below 9.5 seconds of device-timestamp span. Successful software tests cover a simulated 20,000-reading trial, scaling, timestamp wraparound, rate commands, and rate-specific training. Physical throughput has not been verified. Local Uno compilation was blocked by unavailable Arduino package downloads.
+
+Fresh high-speed training is required at each selected rate. Earlier models remain downloadable. Saved evaluations retain their original configuration, and full raw X/Y/Z values continue to be exported in g.
+
+## Platter and accelerometer test plan
+
+The goal is to measure contact vibration for material recognition. First measure the vibration produced by the rig itself. Use the raw Z-axis signal for these checks. The current dashboard classifier uses features of acceleration magnitude, so Z-axis RMS and FFT are separate diagnostic measurements.
+
+1. **Calibrate before mounting.** Hold the sensor still for several seconds with each axis pointing straight up and then straight down. Average the paired readings for each axis. Their midpoint estimates the zero offset and half their difference estimates the measured span per g. Check that the expected signals fit within the sensor range without clipping.
+2. **Check the platter itself.** If the sensor rides on the platter, fasten it close to the center, with Z perpendicular to the platter. Rotational acceleration increases with distance from the axis and is mainly in the platter plane when the sensor is aligned. Capture repeated stopped and spinning trials with the same mount. Use a secured onboard battery-powered logger or wireless setup for continuous rotation. Keep cables off the spindle and account for the logger's effect on balance.
+3. **Check the material test setup.** If the sensor is mounted on the arm while the sample rotates beneath it, collect a spinning baseline with the arm clear of the sample. Then record with the arm in contact. Repeat at the same platter RPM, contact radius, and contact force. Compare the measurements with the spinning baseline to see which frequencies are already present in the rig.
+4. **Analyze each raw recording.** Subtract its mean Z acceleration before calculating RMS vibration and a windowed FFT. This removes a steady offset when orientation stays fixed. Changing tilt can project gravity onto Z, and wobble can still produce peaks near the rotation frequency (RPM divided by 60) and its harmonics. Use similar trial lengths, verify the sample timing, and compare the spectra before deciding whether to filter those peaks.
+5. **Verify the capture.** At the 2 kHz target, a 10-second recording should have about 20,000 fresh samples. Verify the timestamps and sensor bandwidth. Frequencies above 1 kHz can alias into the measured band, so use appropriate filtering before sampling and keep the analysis within the usable sensor bandwidth.
 
 ## Project changes in order
 
