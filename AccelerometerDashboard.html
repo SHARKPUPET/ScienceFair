@@ -1,5 +1,6 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Surface Vibration Lab</title>
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Surface Vibration Lab</title>
 <style>
 :root{color-scheme:light;--bg:#e9e9e9;--panel:#f7f7f7;--muted:#505050;--accent:#424242}*{box-sizing:border-box}body{font:16px system-ui;background:var(--bg);color:#222222;max-width:1160px;margin:auto;padding:32px 24px}header{padding:20px 0}h1{font-size:clamp(28px,5vw,44px);margin:8px 0}h2{font-size:21px;margin:0 0 16px}h3{font-size:17px}p{line-height:1.6;color:var(--muted)}.eyebrow{color:var(--accent);font-size:12px;font-weight:700;letter-spacing:.15em;text-transform:uppercase}.badge{display:inline-block;border:1px solid #d3d3d3;border-radius:20px;padding:6px 12px;font-size:13px;color:var(--accent)}.view-tabs{position:sticky;top:0;z-index:2;display:flex;gap:8px;padding:9px 0;background:var(--bg);border-bottom:1px solid #d3d3d3}.view-tabs [aria-selected="true"]{background:var(--accent);color:#ffffff;border-color:var(--accent);font-weight:700}[role="tabpanel"] section{scroll-margin-top:74px}nav{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}nav a{color:#222222;text-decoration:none;padding:10px 14px;background:#dedede;border-radius:9px}section,details.panel{background:var(--panel);border:1px solid #d3d3d3;padding:24px;border-radius:16px;margin:18px 0;scroll-margin-top:16px}.step{display:inline-grid;place-items:center;width:30px;height:30px;background:#424242;color:#e9e9e9;border-radius:50%;font-size:15px;margin-right:10px}button,input,select{font:inherit;padding:11px 14px;border-radius:8px;border:1px solid #999999;background:#ffffff;color:#222222;max-width:100%}button{cursor:pointer;min-height:44px}button:hover:not(:disabled){border-color:var(--accent);background:#dedede}button:disabled{opacity:.45;cursor:not-allowed}button.primary{background:#424242;color:#ffffff;border-color:#424242;font-weight:700}button.primary:hover:not(:disabled){background:#303030}button.danger{color:#96352b}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #424242;outline-offset:3px}.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}label{display:block;color:var(--muted);font-size:14px}label input,label select{display:block;margin-top:7px}canvas{width:100%;height:280px}.values{display:flex;gap:30px;flex-wrap:wrap;font-size:22px}.values b{color:var(--accent)}.hint{font-size:14px}.result{border-left:4px solid var(--accent);padding:14px 18px;background:#ffffff;border-radius:8px;font-size:20px;color:#222222}summary{cursor:pointer;font-weight:650;padding:8px 0;min-height:44px}details[open]>summary{margin-bottom:14px}pre,#log{white-space:pre-wrap;overflow:auto;max-height:320px;background:#e9e9e9;padding:14px;border-radius:8px;font:13px/1.6 ui-monospace,monospace}#log{max-height:150px}#aiSource{max-height:500px}progress{width:100%;height:10px;accent-color:var(--accent)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.grid>section{margin:0}table{width:100%;border-collapse:collapse}th,td{padding:10px;text-align:left;border-bottom:1px solid #d3d3d3}.scroll{overflow:auto}#diagnostics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}#diagnostics div{padding:14px;background:#ffffff;border-radius:8px}#diagnostics b{display:block;font-size:20px;color:var(--accent)}[hidden]{display:none!important}@media(max-width:720px){body{padding:16px}.grid{grid-template-columns:1fr}section,details.panel{padding:18px}#diagnostics{grid-template-columns:1fr 1fr}.actions>button{flex-grow:1}}
 section,details.panel{box-shadow:0 2px 9px #0000000d}
@@ -9,56 +10,97 @@ a{color:var(--accent)}
 fieldset{border:1px solid #d3d3d3;border-radius:10px}
 input[type=checkbox]{accent-color:var(--accent)}
 .view-tabs{box-shadow:0 3px 6px #00000008}
+
+/* Compact workspace styled after Material Explorer. */
+body { max-width: 1500px; padding: clamp(14px, 3vw, 40px); }
+header { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 0; margin-bottom: 20px; }
+header h1 { font-size: clamp(30px, 4.5vw, 49px); line-height: 1.08; margin: 0; }
+header p { margin: 8px 0 0; }
+header a { font-size: .88rem; white-space: nowrap; text-underline-offset: 4px; }
+section { padding: clamp(13px, 2vw, 20px); }
+h2 { font-size: 1.23rem; margin-bottom: 12px; }
+p { line-height: 1.45; }
+button, input, select { padding: 8px 10px; min-height: 38px; }
+label { font-size: .88rem; }
+#connection { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 16px 0; }
+#connection h2, #connection p, #connection .actions { margin: 0; }
+#connection > p { flex-basis: 100%; order: 3; font-size: .85rem; }
+#connection details { margin-left: auto; }
+#connection details[open] { flex-basis: 100%; }
+.lab-workspace { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(0, 1.8fr); gap: 18px; align-items: start; }
+.lab-controls, .lab-results { min-width: 0; }
+.lab-workspace section { margin: 0 0 18px; }
+#recording input:not([type=checkbox]), #recording select { width: 100%; }
+#record { width: 100%; }
+#timer { margin-bottom: 8px; font-size: .9rem; }
+#count { font-size: .8rem; }
+#notice:empty { display: none; }
+.result { margin: 14px 0 10px; font-size: 1rem; border: 1px solid #d3d3d3; padding: 12px; }
+.score-recording { border-top: 1px solid #d3d3d3; padding-top: 14px; }
+#evaluationStatus { font-size: .85rem; }
+.scroll { border: 1px solid #d3d3d3; border-radius: 10px; margin-top: 10px; }
+.scroll:empty { display: none; }
+th { background: #fff; font-size: .8rem; }
+th, td { padding: 9px 10px; }
+#recordingDownloads { padding: 0; list-style: none; }
+#recordingDownloads li { font-size: .85rem; border-top: 1px solid #d3d3d3; padding: 10px 0; overflow-wrap: anywhere; }
+summary { font-size: .9rem; }
+#modelInfo { font-weight: 600; }
+#guessOptions { margin: 12px 0; }
+@media (max-width: 850px) {
+ .lab-workspace { grid-template-columns: 1fr; }
+ header { flex-wrap: wrap; }
+ #connection details { margin-left: 0; }
+}
 </style></head><body>
-<header><span class="eyebrow">Arduino · Material recognition</span><h1>Surface Vibration Lab</h1><p>Teach your sensor how materials feel. Then put it to the test.</p><span class="badge">10-second recordings · AI runs in your browser</span></header>
-<div class="view-tabs" role="tablist" aria-label="Lab views">
-  <button type="button" id="dashboardTab" role="tab" aria-selected="true" aria-controls="dashboard">Dashboard</button>
-  <button type="button" id="advancedTab" role="tab" aria-selected="false" aria-controls="advanced" tabindex="-1">Advanced</button>
+<header><div><h1>Surface Vibration Lab</h1><p>Record, teach, and identify materials.</p></div><a href="https://sharkpupet.github.io/material-explorer/" rel="noopener" target="_blank">Material Explorer ↗</a></header>
+<div aria-label="Lab views" class="view-tabs" role="tablist">
+<button aria-controls="dashboard" aria-selected="true" id="dashboardTab" role="tab" type="button">Dashboard</button>
+<button aria-controls="advanced" aria-selected="false" id="advancedTab" role="tab" tabindex="-1" type="button">Advanced</button>
 </div>
 <main>
-<div id="dashboard" role="tabpanel" aria-labelledby="dashboardTab" tabindex="0">
-<nav aria-label="Dashboard sections"><a href="#connection">Connect</a><a href="#recording">Record</a><a href="#results">Results</a></nav>
-<section id="connection"><h2><span class="step">1</span>Connect your sensor</h2><p>Plug in your Arduino, close Serial Monitor, and open this page in desktop Chrome or Edge.</p><div class="actions"><button id="connect" class="primary">Connect Arduino</button><button id="disconnect" disabled>Disconnect</button></div><p id="status" role="status">Disconnected</p><details><summary>Connection settings</summary><label>Baud rate<select id="baud"><option>9600</option><option selected>115200</option><option>57600</option><option>38400</option></select></label><p class="hint">Match Serial.begin() in your Arduino sketch.</p></details></section>
-<div class="grid"><section><h2>Live surface vibration</h2><div class="values"><span>Amplitude <b id="bump">—</b></span></div><canvas id="graph" aria-label="Live surface vibration amplitude graph"></canvas><p class="hint">Latest 500 readings. Move the sensor across a surface to see its response.</p><details><summary>What does this measure?</summary><p>Vibration amplitude is the absolute difference between total acceleration and a slowly changing baseline. Units match your sketch. It measures vibration, not force or surface height.</p></details></section>
-<section id="recording"><h2><span class="step">2</span>Record a material</h2><label>What would you like to do?<select id="mode"><option value="train">Train a material</option><option value="guess">Guess a material</option></select></label><p id="modeHint"></p>
-<fieldset id="guessOptions" hidden>
- <legend>Include in guesses</legend>
- <p class="hint">Uncheck any material the AI should skip.</p>
- <div id="guessChoices" class="actions"></div>
- <button type="button" id="resetGuessChoices" disabled>Reset guess selection</button>
- <p id="guessChoicesStatus" class="hint"></p>
-</fieldset><input id="label" aria-label="Training material name" placeholder="Material name, e.g. wood" maxlength="100"><p id="timer" role="status">Record a 10-second trial. Keep this tab visible.</p><progress id="trialProgress" value="0" max="10" aria-label="Recording progress"></progress><div class="actions"><button id="record" class="primary" disabled>Start recording</button></div><p id="notice" role="status"></p><p id="count" class="hint">0 recorded samples</p><details id="recordingFiles"><summary>Recording files</summary><div class="actions"><button id="export" disabled>Export recordings CSV</button><button id="clear" class="danger">Clear recording</button></div><p class="hint">Download a CSV for each trial below. Saved test recordings stay available after reload. Export other recordings before closing the page.</p>
-<p id="recordingFilesEmpty" class="hint">No recordings available yet.</p>
+<div aria-labelledby="dashboardTab" id="dashboard" role="tabpanel" tabindex="0">
+
+<section id="connection"><h2>Arduino</h2><p>Use desktop Chrome or Edge. Close Serial Monitor before connecting.</p><div class="actions"><button class="primary" id="connect">Connect Arduino</button><button disabled="" id="disconnect">Disconnect</button><p id="status" role="status">Disconnected</p></div><details><summary>Connection settings</summary><label>Baud rate<select id="baud"><option>9600</option><option selected="">115200</option><option>57600</option><option>38400</option></select></label><p class="hint">Match Serial.begin() in your Arduino sketch.</p></details></section>
+<div class="lab-workspace"><div class="lab-controls"><section id="recording"><h2>Record</h2><label>Activity<select id="mode"><option value="train">Train a material</option><option value="guess">Guess a material</option></select></label><p id="modeHint"></p>
+<fieldset hidden="" id="guessOptions">
+<legend>Include in guesses</legend>
+<p class="hint">Uncheck any material the AI should skip.</p>
+<div class="actions" id="guessChoices"></div>
+<button disabled="" id="resetGuessChoices" type="button">Reset guess selection</button>
+<p class="hint" id="guessChoicesStatus"></p>
+</fieldset><input aria-label="Training material name" id="label" maxlength="100" placeholder="Material name, e.g. wood"/><p id="timer" role="status">Record a 10-second trial. Keep this tab visible.</p><progress aria-label="Recording progress" id="trialProgress" max="10" value="0"></progress><div class="actions"><button class="primary" disabled="" id="record">Start recording</button></div><p id="notice" role="status"></p><p class="hint" id="count">0 recorded samples</p><p class="result" id="prediction" role="status">Start by recording a known material, then teach it to the model.</p><div class="actions"><button class="primary" disabled="" id="teach">Teach this recording</button><button disabled="" id="guess">Guess material</button></div><div class="score-recording" id="scoreRecording"><label>Actual material<input id="actual" list="materials" maxlength="100" placeholder="What was the material?"/></label><datalist id="materials"></datalist><div class="actions"><button class="primary" disabled="" id="score">Save result + recording</button></div><p id="evaluationStatus" role="status"></p></div><details id="recordingFiles"><summary>Recording files</summary><div class="actions"><button disabled="" id="export">Export recordings CSV</button><button class="danger" id="clear">Clear recording</button></div><p class="hint">Download a CSV for each trial below. Saved test recordings stay available after reload. Export other recordings before closing the page.</p>
+<p class="hint" id="recordingFilesEmpty">No recordings available yet.</p>
 <ul id="recordingDownloads"></ul>
-</details></section></div>
-<section><h2><span class="step">3</span>Review & learn</h2><p id="prediction" class="result" role="status">Start by recording a known material, then teach it to the model.</p><div class="actions"><button id="teach" class="primary" disabled>Teach this recording</button><button id="guess" disabled>Guess material</button></div><p id="modelInfo"></p>
+</details></section><section><h2>Training library</h2><p id="modelInfo"></p>
 <details id="trainingRecordings">
-  <summary>Manage training recordings</summary>
-  <p class="hint">Change the material if a recording was mislabeled, or remove it if the sensor data is poor. Changing the training examples starts a separate evaluation. Earlier test results remain available in the exports.</p>
-  <p id="trainingEmpty">No training recordings yet.</p>
-  <div id="trainingTable" class="scroll" hidden>
-    <table aria-label="Training recordings">
-      <thead><tr><th scope="col">Recording</th><th scope="col">Material</th><th scope="col">Recorded at</th><th scope="col">Samples</th><th scope="col">Action</th></tr></thead>
-      <tbody id="trainingRows"></tbody>
-    </table>
-  </div>
-  <p id="trainingStatus" role="status"></p>
-</details><p class="hint">Teach at least two materials before guessing. Aim for 3 separate training trials per material. Keep mounting, speed, and contact force consistent.</p><details><summary>Model backups & training settings</summary><div class="actions"><button id="backup">Save model backup</button><label>Restore model<input id="restore" type="file" accept=".json"></label><button id="resetModel" class="danger">Clear training examples</button></div><p class="hint">Predictions never use the material name you enter. Nearest-neighbor votes are similarity scores, not measured accuracy. Use new specimens for testing.</p></details></section>
-<section id="results"><h2>How well did it do?</h2><p>After a Guess recording, enter the real material to check the prediction and save its sensor data.</p><label>Actual material<input id="actual" list="materials" maxlength="100" placeholder="What was the material?"></label><datalist id="materials"></datalist><div class="actions"><button id="score" class="primary" disabled>Save result + recording</button></div><p id="evaluationStatus" role="status"></p><h3>Confusion matrix</h3><p id="evaluationMaterials" class="hint"></p><p class="hint">Rows = actual material. Columns = prediction. Each 10-second test adds one count. Correct guesses appear on the diagonal.</p><p id="accuracy">No scored tests yet.</p><div id="matrix" class="scroll"></div><p id="matrixEmpty" class="hint">Your matrix will appear after you save your first test result.</p><p id="storageStatus" role="status"></p>
-<details>
- <summary>Filtered confusion matrix</summary>
- <p class="hint">Uncheck materials to hide their actual test rows. If a visible material was guessed as a hidden one, that error appears in the “Hidden predictions” column.</p>
- <fieldset>
-  <legend>Show materials</legend>
-  <div id="matrixFilters" class="actions"></div>
-  <button type="button" id="showAllMaterials">Show all materials</button>
- </fieldset>
- <p id="filteredAccuracy" role="status"></p>
- <div id="filteredMatrix" class="scroll"></div>
-</details><details><summary>Download & manage test results</summary><div class="actions"><button id="exportBundle">Download results + recordings (JSON)</button><button id="exportTests">Export test results CSV</button><button id="exportTestSamples">Export test sensor data CSV</button><button id="clearTests" class="danger">Clear this model’s test results</button></div><p class="hint">The matrix uses the current training examples and included materials. Each combination has its own evaluation; archived results remain in exports. Older saved results may have no attached sensor data. Results do not train the model.</p></details></section>
-<section><h2>Watch the AI work</h2><p id="aiStage" role="status">Ready to collect data.</p><details><summary>Live processing log</summary><p class="hint">Actual events and numerical results. The model collects data first and classifies after 10 seconds.</p><pre id="aiActivity" aria-label="AI processing log"></pre><button id="clearActivity">Clear activity log</button></details></section>
+<summary>Manage training recordings</summary>
+<p class="hint">Change the material if a recording was mislabeled, or remove it if the sensor data is poor. Changing the training examples starts a separate evaluation. Earlier test results remain available in the exports.</p>
+<p id="trainingEmpty">No training recordings yet.</p>
+<div class="scroll" hidden="" id="trainingTable">
+<table aria-label="Training recordings">
+<thead><tr><th scope="col">Recording</th><th scope="col">Material</th><th scope="col">Recorded at</th><th scope="col">Samples</th><th scope="col">Action</th></tr></thead>
+<tbody id="trainingRows"></tbody>
+</table>
 </div>
-<section id="advanced" role="tabpanel" aria-labelledby="advancedTab" tabindex="0" hidden><h2>Advanced tools</h2><p>Look inside your recordings and the classifier. These readings help you check the experiment before comparing materials.</p><h3>Sensor diagnostics</h3><div id="diagnostics"></div><p class="hint">Sample rate estimates use device timestamps when available, otherwise browser arrival times. USB buffering can affect arrival timing.</p><h3>Latest raw readings</h3><div class="scroll"><table><thead><tr><th>Time (s)</th><th>X</th><th>Y</th><th>Z</th><th>Vibration</th></tr></thead><tbody id="rawReadings"></tbody></table></div><h3>Last completed recording’s features</h3><p id="featureEmpty">Complete a recording to see its numerical features.</p><div class="scroll"><table><tbody id="featureValues"></tbody></table></div><details><summary>Show the running AI source code</summary><pre id="aiSource"></pre></details><div class="actions"><button id="downloadActivity">Download AI activity log</button></div><h3>Serial format & connection messages</h3><p class="hint">Supported lines: x,y,z or microseconds,x,y,z. The earlier microseconds,fsr,x,y,z format also works; its FSR column is ignored. Labelled output such as X:0.1 Y:0.2 Z:1.0 is also accepted.</p><div id="log" role="log"></div><p class="hint">Training and prediction run locally in this browser. Arduino deployment is a later step.</p></section>
+<p id="trainingStatus" role="status"></p>
+</details><p class="hint">Teach at least two materials before guessing. Aim for 3 separate training trials per material. Keep mounting, speed, and contact force consistent.</p><details><summary>Model backups &amp; training settings</summary><div class="actions"><button id="backup">Save model backup</button><label>Restore model<input accept=".json" id="restore" type="file"/></label><button class="danger" id="resetModel">Clear training examples</button></div><p class="hint">Predictions never use the material name you enter. Nearest-neighbor votes are similarity scores, not measured accuracy. Use new specimens for testing.</p></details></section></div><div class="lab-results"><section id="liveSignal"><h2>Live vibration</h2><div class="values"><span>Amplitude <b id="bump">—</b></span></div><canvas aria-label="Live surface vibration amplitude graph" id="graph"></canvas><p class="hint">Latest 500 readings. Move the sensor across a surface to see its response.</p><details><summary>What does this measure?</summary><p>Vibration amplitude is the absolute difference between total acceleration and a slowly changing baseline. Units match your sketch. It measures vibration, not force or surface height.</p></details></section><section id="results"><h2>Test results</h2><h3>Confusion matrix</h3><p class="hint" id="evaluationMaterials"></p><p class="hint">Rows = actual material. Columns = prediction. Each 10-second test adds one count. Correct guesses appear on the diagonal.</p><p id="accuracy">No scored tests yet.</p><div class="scroll" id="matrix"></div><p class="hint" id="matrixEmpty">Your matrix will appear after you save your first test result.</p><p id="storageStatus" role="status"></p>
+<details>
+<summary>Filtered confusion matrix</summary>
+<p class="hint">Uncheck materials to hide their actual test rows. If a visible material was guessed as a hidden one, that error appears in the “Hidden predictions” column.</p>
+<fieldset>
+<legend>Show materials</legend>
+<div class="actions" id="matrixFilters"></div>
+<button id="showAllMaterials" type="button">Show all materials</button>
+</fieldset>
+<p id="filteredAccuracy" role="status"></p>
+<div class="scroll" id="filteredMatrix"></div>
+</details><details><summary>Download &amp; manage test results</summary><div class="actions"><button id="exportBundle">Download results + recordings (JSON)</button><button id="exportTests">Export test results CSV</button><button id="exportTestSamples">Export test sensor data CSV</button><button class="danger" id="clearTests">Clear this model’s test results</button></div><p class="hint">The matrix uses the current training examples and included materials. Each combination has its own evaluation; archived results remain in exports. Older saved results may have no attached sensor data. Results do not train the model.</p></details></section><section><h2>AI activity</h2><p id="aiStage" role="status">Ready to collect data.</p><details><summary>Live processing log</summary><p class="hint">Actual events and numerical results. The model collects data first and classifies after 10 seconds.</p><pre aria-label="AI processing log" id="aiActivity"></pre><button id="clearActivity">Clear activity log</button></details></section></div></div>
+
+
+
+</div>
+<section aria-labelledby="advancedTab" hidden="" id="advanced" role="tabpanel" tabindex="0"><h2>Advanced tools</h2><p>Look inside your recordings and the classifier. These readings help you check the experiment before comparing materials.</p><h3>Sensor diagnostics</h3><div id="diagnostics"></div><p class="hint">Sample rate estimates use device timestamps when available, otherwise browser arrival times. USB buffering can affect arrival timing.</p><h3>Latest raw readings</h3><div class="scroll"><table><thead><tr><th>Time (s)</th><th>X</th><th>Y</th><th>Z</th><th>Vibration</th></tr></thead><tbody id="rawReadings"></tbody></table></div><h3>Last completed recording’s features</h3><p id="featureEmpty">Complete a recording to see its numerical features.</p><div class="scroll"><table><tbody id="featureValues"></tbody></table></div><details><summary>Show the running AI source code</summary><pre id="aiSource"></pre></details><div class="actions"><button id="downloadActivity">Download AI activity log</button></div><h3>Serial format &amp; connection messages</h3><p class="hint">Supported lines: x,y,z or microseconds,x,y,z. The earlier microseconds,fsr,x,y,z format also works; its FSR column is ignored. Labelled output such as X:0.1 Y:0.2 Z:1.0 is also accepted.</p><div id="log" role="log"></div><p class="hint">Training and prediction run locally in this browser. Arduino deployment is a later step.</p></section>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -76,7 +118,7 @@ const TEST_KEY='surface-vibration-tests-v1';
 const MODEL_KEY='surface-vibration-model-v1';
 let port,reader,task,closing=false,connecting=false,recording=false,rows=[],points=[],lastData=0,trial='',label='',start=performance.now();
 function log(s){$('notice').textContent=s;$('log').textContent=($('log').textContent+'\n'+s).split('\n').slice(-12).join('\n');}
-function ui(){$('trialProgress').value=recording?Math.min(10,(performance.now()-recordingStart)/1000):completed?10:0;evaluationControls();const guessing=$('mode').value==='guess';$('mode').disabled=recording;$('guessOptions').hidden=!guessing;$('guessOptions').disabled=recording;$('label').hidden=guessing;$('modeHint').textContent=guessing?'Record an unknown material for 10 seconds. No label needed; its guess appears automatically.':'Enter the known material name, record 10 seconds, then click Teach this recording.';$('teach').hidden=guessing;$('guess').disabled=recording||!completed;$('connect').disabled=!!port||connecting||closing;$('disconnect').disabled=!port||closing;$('baud').disabled=!!port||connecting;$('record').disabled=!port||closing;$('record').textContent=recording?'Cancel trial':guessing?'Record & guess · 10 seconds':'Record training example · 10 seconds';$('label').disabled=recording;$('export').disabled=!rows.length;$('count').textContent=(recording?'Recording · ':'')+rows.length+' recorded samples';}
+function ui(){$('trialProgress').value=recording?Math.min(10,(performance.now()-recordingStart)/1000):completed?10:0;evaluationControls();const guessing=$('mode').value==='guess';$('mode').disabled=recording;$('scoreRecording').hidden=!guessing;$('guessOptions').hidden=!guessing;$('guessOptions').disabled=recording;$('label').hidden=guessing;$('modeHint').textContent=guessing?'Record for 10 seconds, then confirm the actual material below.':'Name the material, record for 10 seconds, then teach this recording.';$('teach').hidden=guessing;$('guess').disabled=recording||!completed;$('connect').disabled=!!port||connecting||closing;$('disconnect').disabled=!port||closing;$('baud').disabled=!!port||connecting;$('record').disabled=!port||closing;$('record').textContent=recording?'Cancel trial':guessing?'Record & guess · 10 seconds':'Record training example · 10 seconds';$('label').disabled=recording;$('export').disabled=!rows.length;$('count').textContent=(recording?'Recording · ':'')+rows.length+' recorded samples';}
 function parse(line){
  const nums='([+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?)';
  const matches=['x','y','z'].map(k=>line.match(new RegExp('\\b'+k+'\\s*[:=]\\s*'+nums,'i')));
