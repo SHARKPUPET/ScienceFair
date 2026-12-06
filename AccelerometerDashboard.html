@@ -84,7 +84,7 @@ summary { font-size: .9rem; }
 </table>
 </div>
 <p id="trainingStatus" role="status"></p>
-</details><p class="hint">Teach at least two materials before guessing. Aim for 3 separate training trials per material. Keep mounting, speed, and contact force consistent.</p><details><summary>Model backups &amp; training settings</summary><div class="actions"><button id="backup">Save model backup</button><label>Restore model<input accept=".json" id="restore" type="file"/></label><button class="danger" id="resetModel">Clear training examples</button></div><p class="hint">Predictions never use the material name you enter. Nearest-neighbor votes are similarity scores, not measured accuracy. Use new specimens for testing.</p></details></section></div><div class="lab-results"><section id="liveSignal"><h2>Live vibration</h2><div class="values"><span>Amplitude <b id="bump">—</b></span></div><canvas aria-label="Live surface vibration amplitude graph" id="graph"></canvas><p class="hint">Latest 500 readings. Move the sensor across a surface to see its response.</p><details><summary>What does this measure?</summary><p>Vibration amplitude is the absolute difference between total acceleration and a slowly changing baseline. Units match your sketch. It measures vibration, not force or surface height.</p></details></section><section id="results"><h2>Test results</h2><h3>Confusion matrix</h3><p class="hint" id="evaluationMaterials"></p><p class="hint">Rows = actual material. Columns = prediction. Each 10-second test adds one count. Correct guesses appear on the diagonal.</p><p id="accuracy">No scored tests yet.</p><div class="scroll" id="matrix"></div><p class="hint" id="matrixEmpty">Your matrix will appear after you save your first test result.</p><p id="storageStatus" role="status"></p>
+</details><p class="hint">Teach at least two materials before guessing. Aim for 3 separate training trials per material. Keep mounting, vibration input, and contact force consistent. Z-axis mode needs new training recordings.</p><details><summary>Model backups &amp; training settings</summary><div class="actions"><button id="backup">Save model backup</button><button id="legacyBackup">Download earlier model backup</button><label>Restore model<input accept=".json" id="restore" type="file"/></label><button class="danger" id="resetModel">Clear training examples</button></div><p class="hint">Predictions never use the material name you enter. Nearest-neighbor votes are similarity scores, not measured accuracy. Use new specimens for testing.</p></details></section></div><div class="lab-results"><section id="liveSignal"><h2>Vertical vibration · Z axis</h2><div class="values"><span>Amplitude <b id="bump">—</b></span></div><canvas aria-label="Live surface vibration amplitude graph" id="graph"></canvas><p class="hint">Latest 500 readings. Align Z vertically and apply repeatable up-and-down vibration with the platter stopped.</p><details><summary>What does this measure?</summary><p>Z vibration amplitude is the absolute difference between Z acceleration and a slowly changing Z baseline. Keep sensor orientation fixed. Units match your sketch.</p></details></section><section id="results"><h2>Test results</h2><h3>Confusion matrix</h3><p class="hint" id="evaluationMaterials"></p><p class="hint">Rows = actual material. Columns = prediction. Each 10-second test adds one count. Correct guesses appear on the diagonal.</p><p id="accuracy">No scored tests yet.</p><div class="scroll" id="matrix"></div><p class="hint" id="matrixEmpty">Your matrix will appear after you save your first test result.</p><p id="storageStatus" role="status"></p>
 <details>
 <summary>Filtered confusion matrix</summary>
 <p class="hint">Uncheck materials to hide their actual test rows. If a visible material was guessed as a hidden one, that error appears in the “Hidden predictions” column.</p>
@@ -115,7 +115,7 @@ let recordingStart=0,trialRows=[],completed=null,learned=[],trialTaught=false;
 let testResults=[],testsUnsaved=false;
 const hiddenMatrixMaterials = new Set();
 const TEST_KEY='surface-vibration-tests-v1';
-const MODEL_KEY='surface-vibration-model-v1';
+const MODEL_KEY='surface-vibration-model-z-v2';
 let port,reader,task,closing=false,connecting=false,recording=false,rows=[],points=[],lastData=0,trial='',label='',start=performance.now();
 function log(s){$('notice').textContent=s;$('log').textContent=($('log').textContent+'\n'+s).split('\n').slice(-12).join('\n');}
 function ui(){$('trialProgress').value=recording?Math.min(10,(performance.now()-recordingStart)/1000):completed?10:0;evaluationControls();const guessing=$('mode').value==='guess';$('mode').disabled=recording;$('scoreRecording').hidden=!guessing;$('guessOptions').hidden=!guessing;$('guessOptions').disabled=recording;$('label').hidden=guessing;$('modeHint').textContent=guessing?'Record for 10 seconds, then confirm the actual material below.':'Name the material, record for 10 seconds, then teach this recording.';$('teach').hidden=guessing;$('guess').disabled=recording||!completed;$('connect').disabled=!!port||connecting||closing;$('disconnect').disabled=!port||closing;$('baud').disabled=!!port||connecting;$('record').disabled=!port||closing;$('record').textContent=recording?'Cancel trial':guessing?'Record & guess · 10 seconds':'Record training example · 10 seconds';$('label').disabled=recording;$('export').disabled=!rows.length;$('count').textContent=(recording?'Recording · ':'')+rows.length+' recorded samples';}
@@ -129,7 +129,7 @@ function parse(line){
 }
 function accept(line){if(!line.trim())return;const d=parse(line);if(!d){log(line.slice(0,250));return;}
  const [x,y,z]=d.v;if(!d.v.every(Number.isFinite))return;
- const magnitude=Math.hypot(x,y,z);if(baseline===null)baseline=magnitude;const previous=points.at(-1);const dt=d.device!==null&&previous?.device!==null&&previous?.device!==undefined?(d.device-previous.device)/1e6:previous?(performance.now()-start)/1000-previous.t:0;const alpha=dt>0&&dt<5?1-Math.exp(-dt/0.5):0.02;baseline+=alpha*(magnitude-baseline);const bump=Math.abs(magnitude-baseline);
+ const verticalAcceleration=z;if(baseline===null)baseline=verticalAcceleration;const previous=points.at(-1);const dt=d.device!==null&&previous?.device!==null&&previous?.device!==undefined?(d.device-previous.device)/1e6:previous?(performance.now()-start)/1000-previous.t:0;const alpha=dt>0&&dt<5?1-Math.exp(-dt/0.5):0.02;baseline+=alpha*(verticalAcceleration-baseline);const bump=Math.abs(verticalAcceleration-baseline);
  const s={t:(performance.now()-start)/1000,device:d.device,bump,x,y,z};points.push(s);if(points.length>500)points.shift();lastData=Date.now();
  $('bump').textContent=s.bump.toFixed(3);
  $('status').textContent='Connected · receiving data';
@@ -205,7 +205,7 @@ function finishTrial(){
  $('timer').textContent='Complete: '+trialRows.length+' readings over '+span.toFixed(1)+' seconds.';
  $('prediction').textContent=trialMode==='guess'?predict(completed.features):'Training recording ready for '+label+'. Click Teach this recording to save it.';$('teach').disabled=trialMode!=='train';ui();renderRecordingDownloads();
 }
-function validModel(m){return m&&m.version===1&&Array.isArray(m.examples)&&m.examples.length<=2000&&m.examples.every(e=>typeof e.label==='string'&&e.label.trim().length>0&&e.label.length<=100&&Array.isArray(e.features)&&e.features.length===8&&e.features.every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0));}
+function validModel(m){return m&&m.version===2&&m.signalMode==='z-vibration'&&Array.isArray(m.examples)&&m.examples.length<=2000&&m.examples.every(e=>typeof e.label==='string'&&e.label.trim().length>0&&e.label.length<=100&&Array.isArray(e.features)&&e.features.length===8&&e.features.every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0));}
 function modelInfo(){renderRecordingDownloads();renderGuessChoices();renderEvaluation();renderTrainingRecordings();const counts=new Map();for(const e of learned)counts.set(e.label,(counts.get(e.label)||0)+1);$('modelInfo').textContent=learned.length?Array.from(counts,([k,v])=>k+': '+v+' trials').join(' · '):'No training examples yet.';}
 function renderTrainingRecordings() {
  const tableBody = $('trainingRows');
@@ -273,7 +273,7 @@ function renderTrainingRecordings() {
 function persist() {
  let saved = true;
  try {
-  localStorage.setItem(MODEL_KEY, JSON.stringify({version: 1, examples: learned}));
+  localStorage.setItem(MODEL_KEY, JSON.stringify({version: 2, signalMode: 'z-vibration', examples: learned}));
  } catch {
   saved = false;
   log('Browser storage unavailable. Save a model backup before closing.');
@@ -288,15 +288,22 @@ $('teach').onclick=()=>{
  if(learned.length>=2000){log('Model limit reached. Save a backup before clearing examples.');return;}
  const {sensorData,...example}=completed;learned.push({...example,label:name});aiEvent('Training example saved',{material:name,examples:learned.length});trialTaught=true;$('teach').disabled=true;persist();log('Taught one recording as '+name+'. Test on a fresh recording next.');
 };
-$('backup').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,examples:learned},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='surface-vibration-model.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);};
-$('restore').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>5000000)throw Error('Backup is too large.');const m=JSON.parse(await file.text());if(!validModel(m))throw Error('Invalid or incompatible model backup.');if(learned.length&&!confirm('Replace current training examples with this backup?'))return;learned=m.examples;persist();$('prediction').textContent='Model restored. Record a fresh test trial.';}catch(error){log(error.message);}finally{e.target.value='';}};
+$('backup').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({version:2,signalMode:'z-vibration',examples:learned},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='surface-vibration-model.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);};
+$('legacyBackup').onclick = () => {
+ try {
+  const raw = localStorage.getItem('surface-vibration-model-v1');
+  if (!raw) { log('No earlier model is saved in this browser.'); return; }
+  downloadTestFile(raw, 'application/json', 'surface-vibration-earlier-model.json');
+ } catch { log('Earlier browser data could not be read.'); }
+};
+$('restore').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>5000000)throw Error('Backup is too large.');const m=JSON.parse(await file.text());if(!validModel(m))throw Error('This mode requires a Z-axis model backup. Record fresh Z-axis training examples for older models.');if(learned.length&&!confirm('Replace current training examples with this backup?'))return;learned=m.examples;persist();$('prediction').textContent='Model restored. Record a fresh test trial.';}catch(error){log(error.message);}finally{e.target.value='';}};
 $('resetModel').onclick=()=>{if(confirm('Delete all training examples? Save a backup first.')){learned=[];persist();$('prediction').textContent='Training examples cleared.';}};
 
 function guessExamples() {
  return learned.filter(example => !excludedGuessMaterials.has(example.label));
 }
 function modelSignature(examples = guessExamples()) {
- return JSON.stringify(examples.map(example => [example.label, example.features]));
+ return JSON.stringify({signalMode:'z-vibration',examples:examples.map(example => [example.label, example.features])});
 }
 function updateGuessChoicesStatus() {
  const count = new Set(guessExamples().map(example => example.label)).size;
@@ -502,7 +509,7 @@ function renderRecordingDownloads() {
  $('recordingFilesEmpty').hidden = entries.length > 0;
 }
 $('recordingFiles').addEventListener('toggle', renderRecordingDownloads);
-function resultsBundle(){return {version:1,exportedAt:new Date().toISOString(),sensorColumns:{t:'Seconds since serial connection (browser clock)',device:'Device timestamp as received; null when absent',x:'Acceleration X, sketch units',y:'Acceleration Y, sketch units',z:'Acceleration Z, sketch units',bump:'Derived vibration amplitude, sketch units'},notes:'Older results may have no sensor recording. Each model field contains the training labels and features used for that prediction.',results:testResults};}
+function resultsBundle(){return {version:1,exportedAt:new Date().toISOString(),sensorColumns:{t:'Seconds since serial connection (browser clock)',device:'Device timestamp as received; null when absent',x:'Acceleration X, sketch units',y:'Acceleration Y, sketch units',z:'Acceleration Z, sketch units',bump:'Absolute baseline-removed Z acceleration for z-vibration models; legacy models use acceleration magnitude'},notes:'Older results may have no sensor recording. Each model field identifies the training examples. Z-axis models also include signalMode. Legacy model arrays use acceleration magnitude.',results:testResults};}
 $('exportBundle').onclick=()=>downloadTestFile(JSON.stringify(resultsBundle(),null,2),'application/json','material-results-and-recordings-'+Date.now()+'.json');
 function testSensorCSV(){
  const models=[...new Set(testResults.map(t=>t.model))];
