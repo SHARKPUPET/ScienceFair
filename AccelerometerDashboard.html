@@ -59,7 +59,7 @@ dialog { width:min(600px,92vw); max-height:85vh; overflow:auto; background:var(-
 dialog::backdrop { background:#0006; }
 .release-list { padding-left:20px; line-height:1.6; }
 </style></head><body>
-<header><div><div class="app-identity"><h1>Surface Vibration Lab</h1><button type="button" id="versionButton" class="version-link" aria-haspopup="dialog">v2.2.0 · Z-axis</button></div><p class="release-date">Updated December 6, 2026</p><p>Record, teach, and identify materials.</p></div><a href="https://sharkpupet.github.io/material-explorer/" rel="noopener" target="_blank">Material Explorer ↗</a></header>
+<header><div><div class="app-identity"><h1>Surface Vibration Lab</h1><button type="button" id="versionButton" class="version-link" aria-haspopup="dialog">v2.2.1 · Z-axis</button></div><p class="release-date">Updated December 6, 2026</p><p>Record, teach, and identify materials.</p></div><a href="https://sharkpupet.github.io/material-explorer/" rel="noopener" target="_blank">Material Explorer ↗</a></header>
 <div aria-label="Lab views" class="view-tabs" role="tablist">
 <button aria-controls="dashboard" aria-selected="true" id="dashboardTab" role="tab" type="button">Dashboard</button>
 <button aria-controls="advanced" aria-selected="false" id="advancedTab" role="tab" tabindex="-1" type="button">Advanced</button>
@@ -75,7 +75,7 @@ dialog::backdrop { background:#0006; }
 <div class="actions" id="guessChoices"></div>
 <button disabled="" id="resetGuessChoices" type="button">Reset guess selection</button>
 <p class="hint" id="guessChoicesStatus"></p>
-</fieldset><input aria-label="Training material name" id="label" maxlength="100" placeholder="Material name, e.g. wood"/><p id="timer" role="status">Record a 10-second trial. Keep this tab visible.</p><progress aria-label="Recording progress" id="trialProgress" max="10" value="0"></progress><div class="actions"><button class="primary" disabled="" id="record">Start recording</button></div><p id="notice" role="status"></p><p class="hint" id="count">0 recorded samples</p><p class="result" id="prediction" role="status">Start by recording a known material, then teach it to the model.</p><div class="actions"><button class="primary" disabled="" id="teach">Teach this recording</button><button disabled="" id="guess">Guess material</button></div><div class="score-recording" id="scoreRecording"><label>Actual material<input id="actual" list="materials" maxlength="100" placeholder="What was the material?"/></label><datalist id="materials"></datalist><div class="actions"><button class="primary" disabled="" id="score">Save result + recording</button></div><p id="evaluationStatus" role="status"></p></div><details id="recordingFiles"><summary>Recording files</summary><div class="actions"><button disabled="" id="export">Export recordings CSV</button><button class="danger" id="clear">Clear recording</button></div><p class="hint">Download a CSV for each trial below. Saved test recordings stay available after reload. Export other recordings before closing the page.</p>
+</fieldset><input aria-label="Training material name" id="label" maxlength="100" placeholder="Material name, e.g. wood"/><p id="timer" role="status">Record a 10-second trial. Keep this tab visible.</p><progress aria-label="Recording progress" id="trialProgress" max="10" value="0"></progress><div class="actions"><button class="primary" disabled="" id="record">Start recording</button></div><p id="notice" role="status"></p><div class="actions"><p class="hint" id="count">0 recorded samples</p><button type="button" class="danger" id="clear" disabled>Reset recorded samples</button></div><p class="result" id="prediction" role="status">Start by recording a known material, then teach it to the model.</p><div class="actions"><button class="primary" disabled="" id="teach">Teach this recording</button><button disabled="" id="guess">Guess material</button></div><div class="score-recording" id="scoreRecording"><label>Actual material<input id="actual" list="materials" maxlength="100" placeholder="What was the material?"/></label><datalist id="materials"></datalist><div class="actions"><button class="primary" disabled="" id="score">Save result + recording</button></div><p id="evaluationStatus" role="status"></p></div><details id="recordingFiles"><summary>Recording files</summary><div class="actions"><button disabled="" id="export">Export recordings CSV</button></div><p class="hint">Download a CSV for each trial below. Saved test recordings stay available after reload. Export other recordings before closing the page.</p>
 <p class="hint" id="recordingFilesEmpty">No recordings available yet.</p>
 <ul id="recordingDownloads"></ul>
 </details></section><section><h2>Training library</h2><p id="modelInfo"></p>
@@ -110,9 +110,9 @@ dialog::backdrop { background:#0006; }
 </main>
 <dialog id="versionDialog" aria-labelledby="versionTitle">
  <form method="dialog" style="text-align:right"><button autofocus>Close</button></form>
- <h2 id="versionTitle">Surface Vibration Lab · v2.2.0</h2>
+ <h2 id="versionTitle">Surface Vibration Lab · v2.2.1</h2>
  <p>Released December 6, 2026 · Z-axis vibration</p>
- <ul class="release-list"><li>Adjustable 100–2,000 Hz capture with the new Arduino sketch, device timing, and live rate diagnostics.</li>
+ <ul class="release-list"><li>Reset the session’s recorded samples from the recording panel.</li><li>Adjustable 100–2,000 Hz capture with the new Arduino sketch, device timing, and live rate diagnostics.</li>
   <li>Graph and classifier use baseline-removed Z-axis vibration.</li>
   <li>Separate storage for Z-axis training, with earlier model backups available.</li>
   <li>Compact recording workflow styled after Material Explorer.</li>
@@ -193,7 +193,7 @@ const TEST_KEY='surface-vibration-tests-v1';
 const MODEL_KEY='surface-vibration-model-z-highspeed-v3';
 let port,reader,task,closing=false,connecting=false,recording=false,rows=[],points=[],lastData=0,trial='',label='',start=performance.now();
 function log(s){$('notice').textContent=s;$('log').textContent=($('log').textContent+'\n'+s).split('\n').slice(-12).join('\n');}
-function ui(){updateRateControls();$('trialProgress').value=recording?Math.min(10,(performance.now()-recordingStart)/1000):completed?10:0;evaluationControls();const guessing=$('mode').value==='guess';$('mode').disabled=recording;$('scoreRecording').hidden=!guessing;$('guessOptions').hidden=!guessing;$('guessOptions').disabled=recording;$('label').hidden=guessing;$('modeHint').textContent=guessing?'Record for 10 seconds, then confirm the actual material below.':'Name the material, record for 10 seconds, then teach this recording.';$('teach').hidden=guessing;$('guess').disabled=recording||!completed;$('connect').disabled=!!port||connecting||closing;$('disconnect').disabled=!port||closing;$('baud').disabled=!!port||connecting;$('record').disabled=!port||closing;$('record').textContent=recording?'Cancel trial':guessing?'Record & guess · 10 seconds':'Record training example · 10 seconds';$('label').disabled=recording;$('export').disabled=!rows.length;$('count').textContent=(recording?'Recording · ':'')+rows.length+' recorded samples';}
+function ui(){updateRateControls();$('trialProgress').value=recording?Math.min(10,(performance.now()-recordingStart)/1000):completed?10:0;evaluationControls();const guessing=$('mode').value==='guess';$('mode').disabled=recording;$('scoreRecording').hidden=!guessing;$('guessOptions').hidden=!guessing;$('guessOptions').disabled=recording;$('label').hidden=guessing;$('modeHint').textContent=guessing?'Record for 10 seconds, then confirm the actual material below.':'Name the material, record for 10 seconds, then teach this recording.';$('teach').hidden=guessing;$('guess').disabled=recording||!completed;$('connect').disabled=!!port||connecting||closing;$('disconnect').disabled=!port||closing;$('baud').disabled=!!port||connecting;$('record').disabled=!port||closing;$('record').textContent=recording?'Cancel trial':guessing?'Record & guess · 10 seconds':'Record training example · 10 seconds';$('label').disabled=recording;$('export').disabled=!rows.length;$('clear').disabled=recording||!rows.length;$('count').textContent=(recording?'Recording · ':'')+rows.length+' recorded samples';}
 function parse(line){
  const nums='([+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?)';
  const matches=['x','y','z'].map(k=>line.match(new RegExp('\\b'+k+'\\s*[:=]\\s*'+nums,'i')));
@@ -243,7 +243,22 @@ $('record').onclick=()=>{
 };
 function field(s){return '"'+String(s).replace(/"/g,'""')+'"';}
 $('export').onclick=()=>{const csv='trial_id,mode,material,received_seconds,device_timestamp,bump_strength,x,y,z\n'+rows.map(s=>[field(s.trial),field(s.mode),field(s.label),s.t,s.device??'',s.bump,s.x,s.y,s.z].join(',')).join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='accelerometer-'+Date.now()+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);};
-$('clear').onclick=()=>{if(rows.length&&!confirm('Clear recorded data? Export first to keep it.'))return;rows=[];recording=false;completed=null;trialRows=[];$('teach').disabled=true;ui();renderRecordingDownloads();};
+$('clear').onclick = () => {
+ if (recording || !rows.length) return;
+ if (!confirm('Reset the samples collected in this session? Export any recordings you want to keep first. Saved test results and training examples will still be available.')) return;
+ rows = [];
+ trialRows = [];
+ completed = null;
+ trialTaught = false;
+ trialGuessExamples = null;
+ $('actual').value = '';
+ $('teach').disabled = true;
+ $('timer').textContent = 'Record a 10-second trial. Keep this tab visible.';
+ $('prediction').textContent = 'Ready for a new recording.';
+ $('notice').textContent = 'Recorded samples reset.';
+ ui();
+ renderRecordingDownloads();
+};
 setInterval(()=>{if(port&&lastData&&Date.now()-lastData>2000)$('status').textContent='Connected · no recent readings';if($('dashboard').hidden)return;const canvas=$('graph'),w=canvas.clientWidth,h=280,r=devicePixelRatio||1;if(canvas.width!==Math.round(w*r)||canvas.height!==h*r){canvas.width=Math.round(w*r);canvas.height=h*r;}const c=canvas.getContext('2d');c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,w,h);let lo=0,hi=0.05;for(const p of points)hi=Math.max(hi,p.bump);hi*=1.1;c.font='12px system-ui';for(let i=0;i<=4;i++){const y=15+i*55;c.strokeStyle='#c6c6c6';c.beginPath();c.moveTo(60,y);c.lineTo(w-10,y);c.stroke();c.fillStyle='#505050';c.fillText((hi-i*(hi-lo)/4).toFixed(2),0,y+4);}if(points.length<2)return;const t0=points[0].t,span=Math.max(.001,points.at(-1).t-t0);['bump'].forEach((k,index)=>{c.strokeStyle=['#424242','#424242','#666666'][index];c.beginPath();points.forEach((p,i)=>{const x=60+(p.t-t0)/span*(w-70),y=15+(hi-p[k])/(hi-lo)*220;i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();});c.fillText('0 s',60,265);c.fillText(span.toFixed(1)+' s',w-65,265);},100);
 
 function cancelTrial(message){aiEvent('Recording canceled',message);recording=false;completed=null;$('teach').disabled=true;$('timer').textContent=message;log(message);ui();renderRecordingDownloads();}
