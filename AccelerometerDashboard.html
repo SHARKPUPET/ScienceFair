@@ -52,8 +52,14 @@ summary { font-size: .9rem; }
  header { flex-wrap: wrap; }
  #connection details { margin-left: 0; }
 }
+.app-identity { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.version-link { font-size:.78rem; font-weight:650; border:1px solid #d3d3d3; border-radius:999px; padding:4px 10px; min-height:30px; white-space:nowrap; }
+header .release-date { font-size:.8rem; margin-top:8px; color:var(--muted); }
+dialog { width:min(600px,92vw); max-height:85vh; overflow:auto; background:var(--panel); color:#222; border:1px solid #999; border-radius:14px; padding:24px; box-shadow:0 12px 55px #0005; }
+dialog::backdrop { background:#0006; }
+.release-list { padding-left:20px; line-height:1.6; }
 </style></head><body>
-<header><div><h1>Surface Vibration Lab</h1><p>Record, teach, and identify materials.</p></div><a href="https://sharkpupet.github.io/material-explorer/" rel="noopener" target="_blank">Material Explorer ↗</a></header>
+<header><div><div class="app-identity"><h1>Surface Vibration Lab</h1><button type="button" id="versionButton" class="version-link" aria-haspopup="dialog">v2.1.0 · Z-axis</button></div><p class="release-date">Updated December 6, 2026</p><p>Record, teach, and identify materials.</p></div><a href="https://sharkpupet.github.io/material-explorer/" rel="noopener" target="_blank">Material Explorer ↗</a></header>
 <div aria-label="Lab views" class="view-tabs" role="tablist">
 <button aria-controls="dashboard" aria-selected="true" id="dashboardTab" role="tab" type="button">Dashboard</button>
 <button aria-controls="advanced" aria-selected="false" id="advancedTab" role="tab" tabindex="-1" type="button">Advanced</button>
@@ -102,8 +108,23 @@ summary { font-size: .9rem; }
 </div>
 <section aria-labelledby="advancedTab" hidden="" id="advanced" role="tabpanel" tabindex="0"><h2>Advanced tools</h2><p>Look inside your recordings and the classifier. These readings help you check the experiment before comparing materials.</p><h3>Sensor diagnostics</h3><div id="diagnostics"></div><p class="hint">Sample rate estimates use device timestamps when available, otherwise browser arrival times. USB buffering can affect arrival timing.</p><h3>Latest raw readings</h3><div class="scroll"><table><thead><tr><th>Time (s)</th><th>X</th><th>Y</th><th>Z</th><th>Vibration</th></tr></thead><tbody id="rawReadings"></tbody></table></div><h3>Last completed recording’s features</h3><p id="featureEmpty">Complete a recording to see its numerical features.</p><div class="scroll"><table><tbody id="featureValues"></tbody></table></div><details><summary>Show the running AI source code</summary><pre id="aiSource"></pre></details><div class="actions"><button id="downloadActivity">Download AI activity log</button></div><h3>Serial format &amp; connection messages</h3><p class="hint">Supported lines: x,y,z or microseconds,x,y,z. The earlier microseconds,fsr,x,y,z format also works; its FSR column is ignored. Labelled output such as X:0.1 Y:0.2 Z:1.0 is also accepted.</p><div id="log" role="log"></div><p class="hint">Training and prediction run locally in this browser. Arduino deployment is a later step.</p></section>
 </main>
+<dialog id="versionDialog" aria-labelledby="versionTitle">
+ <form method="dialog" style="text-align:right"><button autofocus>Close</button></form>
+ <h2 id="versionTitle">Surface Vibration Lab · v2.1.0</h2>
+ <p>Released December 6, 2026 · Z-axis vibration</p>
+ <ul class="release-list">
+  <li>Graph and classifier use baseline-removed Z-axis vibration.</li>
+  <li>Separate storage for Z-axis training, with earlier model backups available.</li>
+  <li>Compact recording workflow styled after Material Explorer.</li>
+  <li>Individual recording CSV downloads and material selection for guesses.</li>
+ </ul>
+ <p>This version number identifies the code loaded in this tab. Future updates will receive a new version number.</p>
+ <p>To load a newer release, finish your trial, save your recordings, then refresh the page.</p>
+</dialog>
 <script>
 const $=id=>document.getElementById(id);
+// Increment the visible release number and update the change history when publishing changes.
+$('versionButton').onclick = () => $('versionDialog').showModal();
 let baseline=null;
 let lastAIProgress=0;
 function aiEvent(stage,data){$('aiStage').textContent=stage;const entry=new Date().toLocaleTimeString()+' · '+stage+(data===undefined?'':'\n'+JSON.stringify(data,null,2));$('aiActivity').textContent=($('aiActivity').textContent+'\n'+entry).slice(-24000);$('aiActivity').scrollTop=$('aiActivity').scrollHeight;}
