@@ -1,5 +1,6 @@
 """Compare P120 and P1500 recordings using FFT features and a random forest."""
 import argparse
+from math import ceil
 from pathlib import Path, PurePosixPath
 import zipfile
 
@@ -75,10 +76,16 @@ def main():
         files = list(data)
         counts = {label: list(labels.values()).count(label) for label in CLASSES}
         print("Recordings:", counts)
-        train, test = train_test_split(files, test_size=0.2, random_state=42,
-                                       stratify=[labels[name] for name in files])
-        if any(set(labels[name] for name in split) != set(CLASSES) for split in (train, test)):
-            raise ValueError("Collect enough recordings for both materials to appear in both splits.")
+        if min(counts.values()) < 2:
+            raise ValueError("Need at least two labeled recordings per material: one for training and one for testing.")
+        train, test = [], []
+        for label in CLASSES:
+            members = [name for name in files if labels[name] == label]
+            held_out = min(len(members) - 1, ceil(len(members) * 0.2))
+            class_train, class_test = train_test_split(members, test_size=held_out, random_state=42)
+            train.extend(class_train)
+            test.extend(class_test)
+        print(f"Split: {len(train)} training, {len(test)} test recordings")
     except (OSError, zipfile.BadZipFile, KeyError, ValueError) as error:
         parser.error(str(error))
 
