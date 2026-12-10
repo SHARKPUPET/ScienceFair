@@ -61,3 +61,16 @@ python fft_binary_rf.py vibration_experiment.zip
 ```
 
 The [evaluation script](fft_binary_rf.py) splits whole recordings into training and test sets before creating 500-sample windows. It trains a fresh random forest with ten FFT band features per window and prints window and recording confusion matrices. It writes accuracy and macro F1 to `fft_binary_rf_results.csv`. Use `--output` to choose a different destination.
+
+
+## Live surface identification
+
+Export a random forest from labeled recordings collected at a single rate. For five-second windows, record and run the sensor at 100 Hz:
+
+```sh
+python3 fft_binary_rf.py vibration_experiment.zip --sample-rate 100 --export-model live_model.json
+```
+
+Load the JSON in **Live surface identification** and set the Arduino to the same rate as the recordings. The rolling window holds 500 samples. At 100 Hz, 90% overlap updates the guess every 50 samples (0.5 seconds). Lower the overlap to update less often. At 2,000 Hz the same 500 samples cover 0.25 seconds. A model trained at 100 Hz needs the sensor running at 100 Hz.
+
+The live model predicts P120 or P1500 from FFT features and uses the training split from the Python evaluation. Use new trials to judge live accuracy. The JSON contains the fitted trees and sample rate. The dashboard loads it locally through the file picker.

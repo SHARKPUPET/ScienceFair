@@ -1,5 +1,6 @@
 """Compare P120 and P1500 recordings using FFT features and a random forest."""
 import argparse
+import json
 from math import ceil
 from pathlib import Path, PurePosixPath
 import zipfile
@@ -64,13 +65,38 @@ def extract(files, stride, data, labels):
     return np.array(features), np.array(targets), np.array(groups)
 
 
+def export_live_model(model, sample_rate, destination):
+    trees = []
+    for estimator in model.estimators_:
+        tree = estimator.tree_
+        nodes = []
+        for i, feature in enumerate(tree.feature):
+            if feature < 0:
+                votes = tree.value[i, 0]
+                nodes.append([float(votes[0] / votes.sum())])
+            else:
+                nodes.append([int(feature), float(tree.threshold[i]),
+                              int(tree.children_left[i]), int(tree.children_right[i])])
+        trees.append(nodes)
+    destination.write_text(json.dumps({
+        "format": "svl-fft-rf-v1",
+        "sample_rate": sample_rate,
+        "classes": model.classes_.tolist(),
+        "trees": trees,
+    }, separators=(",", ":"), allow_nan=False), encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", nargs="?", type=Path,
                         default=Path(__file__).with_name("vibration_experiment.zip"))
     parser.add_argument("--output", type=Path,
                         default=Path(__file__).with_name("fft_binary_rf_results.csv"))
+    parser.add_argument("--export-model", type=Path, help="Write a model JSON for live dashboard predictions")
+    parser.add_argument("--sample-rate", type=int, help="Sampling rate used to record the CSVs")
     args = parser.parse_args()
+    if args.export_model and not (args.sample_rate and 100 <= args.sample_rate <= 2000):
+        parser.error("--export-model requires --sample-rate between 100 and 2000 matching the recordings")
     try:
         data, labels = load_recordings(args.archive)
         files = list(data)
@@ -120,6 +146,9 @@ def main():
     summary = pd.DataFrame(results)
     print(summary.to_string(index=False))
     summary.to_csv(args.output, index=False)
+    if args.export_model:
+        export_live_model(model, args.sample_rate, args.export_model)
+        print(f"Dashboard model saved to {args.export_model} ({args.sample_rate} Hz).")
 
 
 if __name__ == "__main__":
