@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Surface Vibration Lab</title>
+<style>
+:root{color-scheme:light;--bg:#e9e9e9;--panel:#f7f7f7;--muted:#505050;--accent:#424242}*{box-sizing:border-box}body{font:16px system-ui;background:var(--bg);color:#222222;max-width:1160px;margin:auto;padding:32px 24px}header{padding:20px 0}h1{font-size:clamp(28px,5vw,44px);margin:8px 0}h2{font-size:21px;margin:0 0 16px}h3{font-size:17px}p{line-height:1.6;color:var(--muted)}.eyebrow{color:var(--accent);font-size:12px;font-weight:700;letter-spacing:.15em;text-transform:uppercase}.badge{display:inline-block;border:1px solid #d3d3d3;border-radius:20px;padding:6px 12px;font-size:13px;color:var(--accent)}.view-tabs{position:sticky;top:0;z-index:2;display:flex;gap:8px;padding:9px 0;background:var(--bg);border-bottom:1px solid #d3d3d3}.view-tabs [aria-selected="true"]{background:var(--accent);color:#ffffff;border-color:var(--accent);font-weight:700}[role="tabpanel"] section{scroll-margin-top:74px}nav{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}nav a{color:#222222;text-decoration:none;padding:10px 14px;background:#dedede;border-radius:9px}section,details.panel{background:var(--panel);border:1px solid #d3d3d3;padding:24px;border-radius:16px;margin:18px 0;scroll-margin-top:16px}.step{display:inline-grid;place-items:center;width:30px;height:30px;background:#424242;color:#e9e9e9;border-radius:50%;font-size:15px;margin-right:10px}button,input,select{font:inherit;padding:11px 14px;border-radius:8px;border:1px solid #999999;background:#ffffff;color:#222222;max-width:100%}button{cursor:pointer;min-height:44px}button:hover:not(:disabled){border-color:var(--accent);background:#dedede}button:disabled{opacity:.45;cursor:not-allowed}button.primary{background:#424242;color:#ffffff;border-color:#424242;font-weight:700}button.primary:hover:not(:disabled){background:#303030}button.danger{color:#96352b}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #424242;outline-offset:3px}.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}label{display:block;color:var(--muted);font-size:14px}label input,label select{display:block;margin-top:7px}canvas{width:100%;height:280px}.values{display:flex;gap:30px;flex-wrap:wrap;font-size:22px}.values b{color:var(--accent)}.hint{font-size:14px}.result{border-left:4px solid var(--accent);padding:14px 18px;background:#ffffff;border-radius:8px;font-size:20px;color:#222222}summary{cursor:pointer;font-weight:650;padding:8px 0;min-height:44px}details[open]>summary{margin-bottom:14px}pre,#log{white-space:pre-wrap;overflow:auto;max-height:320px;background:#e9e9e9;padding:14px;border-radius:8px;font:13px/1.6 ui-monospace,monospace}#log{max-height:150px}#aiSource{max-height:500px}progress{width:100%;height:10px;accent-color:var(--accent)}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.grid>section{margin:0}table{width:100%;border-collapse:collapse}th,td{padding:10px;text-align:left;border-bottom:1px solid #d3d3d3}.scroll{overflow:auto}#diagnostics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}#diagnostics div{padding:14px;background:#ffffff;border-radius:8px}#diagnostics b{display:block;font-size:20px;color:var(--accent)}[hidden]{display:none!important}@media(max-width:720px){body{padding:16px}.grid{grid-template-columns:1fr}section,details.panel{padding:18px}#diagnostics{grid-template-columns:1fr 1fr}.actions>button{flex-grow:1}}
+section,details.panel{box-shadow:0 2px 9px #0000000d}
+h1{letter-spacing:-.05em}h2{letter-spacing:-.025em}
+a{color:var(--accent)}
+.grid>section{min-width:0}
+fieldset{border:1px solid #d3d3d3;border-radius:10px}
+input[type=checkbox]{accent-color:var(--accent)}
+.view-tabs{box-shadow:0 3px 6px #00000008}
+
+/* Compact workspace styled after Material Explorer. */
+body { max-width: 1500px; padding: clamp(14px, 3vw, 40px); }
+header { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 0; margin-bottom: 20px; }
+header h1 { font-size: clamp(30px, 4.5vw, 49px); line-height: 1.08; margin: 0; }
+header p { margin: 8px 0 0; }
+header a { font-size: .88rem; white-space: nowrap; text-underline-offset: 4px; }
+section { padding: clamp(13px, 2vw, 20px); }
+h2 { font-size: 1.23rem; margin-bottom: 12px; }
+p { line-height: 1.45; }
+button, input, select { padding: 8px 10px; min-height: 38px; }
+label { font-size: .88rem; }
+#connection { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 16px 0; }
+#connection h2, #connection p, #connection .actions { margin: 0; }
+#connection > p { flex-basis: 100%; order: 3; font-size: .85rem; }
+#connection details { margin-left: auto; }
+#connection details[open] { flex-basis: 100%; }
+.lab-workspace { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(0, 1.8fr); gap: 18px; align-items: start; }
+.lab-controls, .lab-results { min-width: 0; }
+.lab-workspace section { margin: 0 0 18px; }
+#recording input:not([type=checkbox]), #recording select { width: 100%; }
+#record { width: 100%; }
+#timer { margin-bottom: 8px; font-size: .9rem; }
+#count { font-size: .8rem; }
+#notice:empty { display: none; }
+.result { margin: 14px 0 10px; font-size: 1rem; border: 1px solid #d3d3d3; padding: 12px; }
+.score-recording { border-top: 1px solid #d3d3d3; padding-top: 14px; }
+#evaluationStatus { font-size: .85rem; }
+.scroll { border: 1px solid #d3d3d3; border-radius: 10px; margin-top: 10px; }
+.scroll:empty { display: none; }
+th { background: #fff; font-size: .8rem; }
+th, td { padding: 9px 10px; }
+#recordingDownloads { padding: 0; list-style: none; }
+#recordingDownloads li { font-size: .85rem; border-top: 1px solid #d3d3d3; padding: 10px 0; overflow-wrap: anywhere; }
+summary { font-size: .9rem; }
+#modelInfo { font-weight: 600; }
+#guessOptions { margin: 12px 0; }
+@media (max-width: 850px) {
+ .lab-workspace { grid-template-columns: 1fr; }
+ header { flex-wrap: wrap; }
+ #connection details { margin-left: 0; }
+}
+.app-identity { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.version-link { font-size:.78rem; font-weight:650; border:1px solid #d3d3d3; border-radius:999px; padding:4px 10px; min-height:30px; white-space:nowrap; }
+header .release-date { font-size:.8rem; margin-top:8px; color:var(--muted); }
+dialog { width:min(600px,92vw); max-height:85vh; overflow:auto; background:var(--panel); color:#222; border:1px solid #999; border-radius:14px; padding:24px; box-shadow:0 12px 55px #0005; }
+dialog::backdrop { background:#0006; }
+.release-list { padding-left:20px; line-height:1.6; }
+</style></head><body>
+<header><div><div class="app-identity"><h1>Surface Vibration Lab</h1><button type="button" id="versionButton" class="version-link" aria-haspopup="dialog">v2.3.0 · Z-axis</button></div><p class="release-date">Updated December 10, 2026</p><p>Record, teach, and identify materials.</p></div><a href="https://sharkpupet.github.io/material-explorer/" rel="noopener" target="_blank">Material Explorer ↗</a></header>
+<div aria-label="Lab views" class="view-tabs" role="tablist">
+<button aria-controls="dashboard" aria-selected="true" id="dashboardTab" role="tab" type="button">Dashboard</button>
+<button aria-controls="advanced" aria-selected="false" id="advancedTab" role="tab" tabindex="-1" type="button">Advanced</button>
+</div>
+<main>
+<div aria-labelledby="dashboardTab" id="dashboard" role="tabpanel" tabindex="0">
+
+<section id="connection"><h2>Arduino</h2><p>Use desktop Chrome or Edge. Close Serial Monitor before connecting.</p><div class="actions"><button class="primary" id="connect">Connect Arduino</button><button disabled="" id="disconnect">Disconnect</button><p id="status" role="status">Disconnected</p></div><div class="actions"><label>Samples per second<input id="sampleRate" type="number" min="100" max="2000" step="1" value="2000"/></label><button id="applyRate" disabled>Apply rate</button></div><p id="rateStatus" role="status">Upload the new 1,000,000-baud sketch. Adjustable 100–2,000 Hz at 8-bit resolution.</p><p class="hint"><a href="arduino/accelerometer/accelerometer.ino" download>Download Arduino sketch</a></p><details><summary>Connection settings</summary><label>Baud rate<select id="baud"><option>9600</option><option>115200</option><option selected="">1000000</option><option>57600</option><option>38400</option></select></label><p class="hint">Match Serial.begin() in your Arduino sketch.</p></details></section>
+<div class="lab-workspace"><div class="lab-controls"><section id="recording"><h2>Record</h2><label>Activity<select id="mode"><option value="train">Train a material</option><option value="guess">Guess a material</option></select></label><p id="modeHint"></p>
+<fieldset hidden="" id="guessOptions">
+<legend>Include in guesses</legend>
+<p class="hint">Uncheck any material the AI should skip.</p>
+<div class="actions" id="guessChoices"></div>
+<button disabled="" id="resetGuessChoices" type="button">Reset guess selection</button>
+<p class="hint" id="guessChoicesStatus"></p>
+</fieldset><input aria-label="Training material name" id="label" maxlength="100" placeholder="Material name, e.g. wood"/><p id="timer" role="status">Record a 10-second trial. Keep this tab visible.</p><progress aria-label="Recording progress" id="trialProgress" max="10" value="0"></progress><div class="actions"><button class="primary" disabled="" id="record">Start recording</button></div><p id="notice" role="status"></p><div class="actions"><p class="hint" id="count">0 recorded samples</p><button type="button" class="danger" id="clear" disabled>Reset recorded samples</button></div><p class="result" id="prediction" role="status">Start by recording a known material, then teach it to the model.</p><div class="actions"><button class="primary" disabled="" id="teach">Teach this recording</button><button disabled="" id="guess">Guess material</button></div><div class="score-recording" id="scoreRecording"><label>Actual material<input id="actual" list="materials" maxlength="100" placeholder="What was the material?"/></label><datalist id="materials"></datalist><label><input type="checkbox" id="teachAfterGuess" style="display:inline"> Also teach this recording as the actual material</label><div class="actions"><button class="primary" disabled="" id="score">Save result + recording</button></div><p id="evaluationStatus" role="status"></p></div><details id="recordingFiles"><summary>Recording files</summary><div class="actions"><button disabled="" id="export">Export recordings CSV</button></div><p class="hint">Download a CSV for each trial below. Saved test recordings stay available after reload. Export other recordings before closing the page.</p>
+<p class="hint" id="recordingFilesEmpty">No recordings available yet.</p>
+<ul id="recordingDownloads"></ul>
+</details></section><section><h2>Training library</h2><p id="modelInfo"></p>
+<details id="trainingRecordings">
+<summary>Manage training recordings</summary>
+<p class="hint">Change the material if a recording was mislabeled, or remove it if the sensor data is poor. Changing the training examples starts a separate evaluation. Earlier test results remain available in the exports.</p>
+<p id="trainingEmpty">No training recordings yet.</p>
+<div class="scroll" hidden="" id="trainingTable">
+<table aria-label="Training recordings">
+<thead><tr><th scope="col">Recording</th><th scope="col">Material</th><th scope="col">Recorded at</th><th scope="col">Samples</th><th scope="col">Action</th></tr></thead>
+<tbody id="trainingRows"></tbody>
+</table>
+</div>
+<p id="trainingStatus" role="status"></p>
+</details><p class="hint">Teach at least two materials before guessing. Aim for 3 separate training trials per material. Keep mounting, vibration input, and contact force consistent. High-speed mode needs fresh training at each selected sample rate.</p><details><summary>Model backups &amp; training settings</summary><div class="actions"><button id="backup">Save model backup</button><button id="legacyBackup">Download earlier model backup</button><label>Restore model<input accept=".json" id="restore" type="file"/></label><button class="danger" id="resetModel">Clear training examples</button></div><p class="hint">Predictions never use the material name you enter. Nearest-neighbor votes are similarity scores, not measured accuracy. Use new specimens for testing.</p></details></section></div><div class="lab-results"><section id="liveIdentification">
+<h2>Live surface identification</h2>
+<p>Load a P120/P1500 random forest model exported from your recordings.</p>
+<div class="actions"><label>Model JSON <input type="file" id="liveModel" accept=".json,application/json"></label>
+<label>Overlap <select id="liveOverlap"><option value="90">90%</option><option value="75">75%</option><option value="50">50%</option><option value="0">0%</option></select></label>
+<label><input id="liveEnabled" type="checkbox" style="display:inline" checked> Live predictions</label></div>
+<p id="liveTiming" class="hint"></p><p id="livePrediction" class="result">Load a model JSON exported by the Python script.</p>
+</section><section id="liveSignal"><h2>Vertical vibration · Z axis</h2><div class="values"><span>Amplitude <b id="bump">—</b></span></div><canvas aria-label="Live surface vibration amplitude graph" id="graph"></canvas><p class="hint">Latest 500 readings. Align Z vertically and apply repeatable up-and-down vibration with the platter stopped.</p><details><summary>What does this measure?</summary><p>Z vibration amplitude is the absolute difference between Z acceleration and a slowly changing Z baseline. Keep sensor orientation fixed. Units match your sketch.</p></details></section><section id="results"><h2>Test results</h2><h3>Confusion matrix</h3><p class="hint" id="evaluationMaterials"></p><p class="hint">Rows = actual material. Columns = prediction. Each 10-second test adds one count. Correct guesses appear on the diagonal.</p><p id="accuracy">No scored tests yet.</p><div class="scroll" id="matrix"></div><p class="hint" id="matrixEmpty">Your matrix will appear after you save your first test result.</p><p id="storageStatus" role="status"></p>
+<details>
+<summary>Filtered confusion matrix</summary>
+<p class="hint">Uncheck materials to hide their actual test rows. If a visible material was guessed as a hidden one, that error appears in the “Hidden predictions” column.</p>
+<fieldset>
+<legend>Show materials</legend>
+<div class="actions" id="matrixFilters"></div>
+<button id="showAllMaterials" type="button">Show all materials</button>
+</fieldset>
+<p id="filteredAccuracy" role="status"></p>
+<div class="scroll" id="filteredMatrix"></div>
+</details><details><summary>Download &amp; manage test results</summary><div class="actions"><button id="exportBundle">Download results + recordings (JSON)</button><button id="exportTests">Export test results CSV</button><button id="exportTestSamples">Export test sensor data CSV</button><button class="danger" id="clearTests">Clear this model’s test results</button></div><p class="hint">The matrix shows tests for the current model plus Guess + Teach trials at the selected sample rate. Guess + Teach trials are scored using the model before each trial was added; archived results remain in exports. Older saved results may have no attached sensor data. Results do not train the model.</p></details></section><section><h2>AI activity</h2><p id="aiStage" role="status">Ready to collect data.</p><details><summary>Live processing log</summary><p class="hint">Actual events and numerical results. The model collects data first and classifies after 10 seconds.</p><pre aria-label="AI processing log" id="aiActivity"></pre><button id="clearActivity">Clear activity log</button></details></section></div></div>
+
+
+
+</div>
+<section aria-labelledby="advancedTab" hidden="" id="advanced" role="tabpanel" tabindex="0"><h2>Advanced tools</h2><p>Look inside your recordings and the classifier. These readings help you check the experiment before comparing materials.</p><h3>Sensor diagnostics</h3><div id="diagnostics"></div><p class="hint">Sample rate estimates use device timestamps when available, otherwise browser arrival times. USB buffering can affect arrival timing.</p><h3>Latest raw readings</h3><div class="scroll"><table><thead><tr><th>Time (s)</th><th>X</th><th>Y</th><th>Z</th><th>Vibration</th></tr></thead><tbody id="rawReadings"></tbody></table></div><h3>Last completed recording’s features</h3><p id="featureEmpty">Complete a recording to see its numerical features.</p><div class="scroll"><table><tbody id="featureValues"></tbody></table></div><details><summary>Show the running AI source code</summary><pre id="aiSource"></pre></details><div class="actions"><button id="downloadActivity">Download AI activity log</button></div><h3>Serial format &amp; connection messages</h3><p class="hint">Supported lines: x,y,z or microseconds,x,y,z. The earlier microseconds,fsr,x,y,z format also works; its FSR column is ignored. Labelled output such as X:0.1 Y:0.2 Z:1.0 is also accepted.</p><div id="log" role="log"></div><p class="hint">Training and prediction run locally in this browser. Arduino deployment is a later step.</p></section>
+</main>
+<dialog id="versionDialog" aria-labelledby="versionTitle">
+ <form method="dialog" style="text-align:right"><button autofocus>Close</button></form>
+ <h2 id="versionTitle">Surface Vibration Lab · v2.3.0</h2>
+ <p>Released December 6, 2026 · Z-axis vibration</p>
+ <ul class="release-list"><li>Live FFT random forest predictions with adjustable overlap.</li><li>Keep Guess + Teach scores visible in the confusion matrix after training.</li><li>Optionally teach a Guess recording after confirming its actual material.</li><li>Use larger browser storage for saved test recordings.</li><li>Reset the session’s recorded samples from the recording panel.</li><li>Adjustable 100–2,000 Hz capture with the new Arduino sketch, device timing, and live rate diagnostics.</li>
+  <li>Graph and classifier use baseline-removed Z-axis vibration.</li>
+  <li>Separate storage for Z-axis training, with earlier model backups available.</li>
+  <li>Compact recording workflow styled after Material Explorer.</li>
+  <li>Individual recording CSV downloads and material selection for guesses.</li>
+ </ul>
+ <p>This version number identifies the code loaded in this tab. Future updates will receive a new version number.</p>
+ <p>To load a newer release, finish your trial, save your recordings, then refresh the page.</p>
+</dialog>
+<script>
+const $=id=>document.getElementById(id);
+// Increment the visible release number and update the change history when publishing changes.
+$('versionButton').onclick = () => $('versionDialog').showModal();
+let baseline=null;
+let sensorRate = null, sensorScale = 1, sensorLimit = 2000, ratePending = false;
+let deviceElapsed = 0, previousDevice = null, lastUIUpdate = 0, lastRateRequest = 0;
+let firmwareSkipped = 0, firmwareErrors = 0;
+function updateRateControls() {
+ $('applyRate').disabled = !port || !sensorRate || recording || ratePending;
+ $('sampleRate').disabled = recording || ratePending;
+}
+async function sendSensorCommand(command) {
+ const writer = port.writable.getWriter();
+ try { await writer.write(new TextEncoder().encode(command + '\n')); }
+ finally { writer.releaseLock(); }
+}
+$('applyRate').onclick = async () => {
+ const rate = Number($('sampleRate').value);
+ if (!Number.isInteger(rate) || rate < 100 || rate > sensorLimit) {
+  $('rateStatus').textContent = 'Choose a whole number from 100 to ' + sensorLimit + ' Hz.';
+  return;
+ }
+ ratePending = true;
+ lastRateRequest = Date.now();
+ updateRateControls();
+ try { await sendSensorCommand('RATE,' + rate); }
+ catch (error) { ratePending = false; log(error.message); updateRateControls(); }
+};
+function sensorMessage(line) {
+ if (line.startsWith('#ERROR,')) {
+  $('rateStatus').textContent = line.slice(7);
+  if (recording) cancelTrial('Sensor reported an error. Trial canceled.');
+  return true;
+ }
+ if (line.startsWith('#STATS,')) {
+  const [count, milliseconds, skipped, errors] = line.slice(7).split(',').map(Number);
+  if ([count, milliseconds, skipped, errors].every(Number.isFinite) && milliseconds > 0) {
+   firmwareSkipped += skipped; firmwareErrors += errors;
+   $('rateStatus').textContent = 'Requested ' + sensorRate + ' Hz · delivered ' + (count * 1000 / milliseconds).toFixed(1) + ' Hz · skipped ' + firmwareSkipped + ' · I²C errors ' + firmwareErrors;
+  }
+  return true;
+ }
+ if (!line.startsWith('#SVL,')) return false;
+ const [version, rate, limit, scale] = line.slice(5).split(',').map(Number);
+ if (version !== 3 || !Number.isInteger(rate) || rate < 100 || rate > 2000 || scale !== 0.016 || limit !== 2000) {
+  $('rateStatus').textContent = 'Unsupported firmware configuration.';
+  return true;
+ }
+ if (recording) cancelTrial('Sensor rate changed. Start a fresh trial.');
+ sensorRate = rate; sensorLimit = limit; sensorScale = scale; ratePending = false;
+ baseline = null; previousDevice = null; deviceElapsed = 0; points = [];
+ firmwareSkipped = firmwareErrors = 0;
+ $('sampleRate').value = rate;
+ $('rateStatus').textContent = rate + ' Hz configured · sensor runs at 5,376 Hz, 8-bit ±2 g. Checking delivered rate…';
+ modelInfo(); ui(); resetLive();
+ return true;
+}
+
+let lastAIProgress=0;
+function aiEvent(stage,data){$('aiStage').textContent=stage;const entry=new Date().toLocaleTimeString()+' · '+stage+(data===undefined?'':'\n'+JSON.stringify(data,null,2));$('aiActivity').textContent=($('aiActivity').textContent+'\n'+entry).slice(-24000);$('aiActivity').scrollTop=$('aiActivity').scrollHeight;}
+
+let trialMode='train';
+let trialGuessExamples = null;
+const excludedGuessMaterials = new Set();
+let recordingStart=0,trialRows=[],completed=null,learned=[],trialTaught=false;
+let testResults=[],testsUnsaved=false;
+let resultsLoading = true;
+let resultsDatabase;
+let saveQueue = Promise.resolve();
+let saveGeneration = 0;
+const hiddenMatrixMaterials = new Set();
+const TEST_KEY='surface-vibration-tests-v1';
+const MODEL_KEY='surface-vibration-model-z-highspeed-v3';
+let port,reader,task,closing=false,connecting=false,recording=false,rows=[],points=[],lastData=0,trial='',label='',start=performance.now();
+function log(s){$('notice').textContent=s;$('log').textContent=($('log').textContent+'\n'+s).split('\n').slice(-12).join('\n');}
+function ui(){updateRateControls();$('trialProgress').value=recording?Math.min(10,(performance.now()-recordingStart)/1000):completed?10:0;evaluationControls();const guessing=$('mode').value==='guess';$('mode').disabled=recording;$('scoreRecording').hidden=!guessing;$('guessOptions').hidden=!guessing;$('guessOptions').disabled=recording;$('label').hidden=guessing;$('modeHint').textContent=guessing?'Record for 10 seconds, then confirm the actual material below.':'Name the material, record for 10 seconds, then teach this recording.';$('teach').hidden=guessing;$('guess').disabled=recording||!completed;$('connect').disabled=!!port||connecting||closing;$('disconnect').disabled=!port||closing;$('baud').disabled=!!port||connecting;$('record').disabled=!port||closing;$('record').textContent=recording?'Cancel trial':guessing?'Record & guess · 10 seconds':'Record training example · 10 seconds';$('label').disabled=recording;$('export').disabled=!rows.length;$('clear').disabled=recording||!rows.length;$('count').textContent=(recording?'Recording · ':'')+rows.length+' recorded samples';}
+function parse(line){
+ const nums='([+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?)';
+ const matches=['x','y','z'].map(k=>line.match(new RegExp('\\b'+k+'\\s*[:=]\\s*'+nums,'i')));
+ if(matches.every(Boolean))return {device:null,v:matches.map(m=>Number(m[1]))};
+ const p=line.trim().split(',');if(![3,4,5].includes(p.length)||p.some(v=>!v.trim()))return null;
+ const n=p.map(Number);if(!n.every(Number.isFinite))return null;
+ return {device:p.length===3?null:n[0],v:n.slice(-3)};
+}
+function accept(line){if(!line.trim())return;if(sensorMessage(line.trim()))return;const d=parse(line);if(!d){log(line.slice(0,250));return;}
+ const [x,y,z]=d.v.map(value=>value*sensorScale);if(!d.v.every(Number.isFinite))return;
+ const verticalAcceleration=z;if(baseline===null)baseline=verticalAcceleration;const previous=points.at(-1);const dt=d.device!==null&&previous?.device!==null&&previous?.device!==undefined?(d.device-previous.device)/1e6:previous?(performance.now()-start)/1000-previous.t:0;const alpha=dt>0&&dt<5?1-Math.exp(-dt/0.5):0.02;baseline+=alpha*(verticalAcceleration-baseline);const bump=Math.abs(verticalAcceleration-baseline);
+ let sampleTime = (performance.now()-start)/1000;
+ if (sensorRate && d.device !== null) {
+  if (previousDevice !== null) deviceElapsed += ((d.device - previousDevice) >>> 0) / 1e6;
+  previousDevice = d.device;
+  sampleTime = deviceElapsed;
+ }
+ const s={t:sampleTime,device:d.device,bump,x,y,z};points.push(s);if(points.length>500)points.shift();lastData=Date.now();
+ updateLive(s);
+ if (performance.now() - lastUIUpdate > 100) {
+  $('bump').textContent = s.bump.toFixed(3);
+  $('status').textContent = 'Connected · receiving data';
+  if (!recording) lastUIUpdate = performance.now();
+ }
+ if(recording){if(performance.now()-recordingStart>=10000){finishTrial();return;}if(trialRows.length&&s.t-trialRows.at(-1).t>2){cancelTrial('Data gap: trial canceled.');return;}const sample={...s,trial,label,mode:trialMode};rows.push(sample);trialRows.push(sample);if(performance.now()-lastAIProgress>=1000){lastAIProgress=performance.now();aiEvent('Collecting samples',{elapsedSeconds:Number(((lastAIProgress-recordingStart)/1000).toFixed(1)),samples:trialRows.length,latestVibration:sample.bump});}if(rows.length>=100000)cancelTrial('Recording limit reached. Export and clear data.');if(performance.now()-lastUIUpdate>100){lastUIUpdate=performance.now();ui();}}
+}
+async function read(){let buffer='';const decoder=new TextDecoder();try{while(true){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});let i;while((i=buffer.indexOf('\n'))>=0){accept(buffer.slice(0,i));buffer=buffer.slice(i+1);}if(buffer.length>8192){buffer='';log('Unrecognized data: check the baud rate.');}}}catch(e){if(!closing)log(e.message);}finally{reader.releaseLock();reader=null;}}
+async function disconnect(){if(closing||!port)return;closing=true;if(recording)cancelTrial('Disconnected: trial canceled.');ui();try{if(reader)await reader.cancel();if(task)await task;await port.close();}catch(e){log(e.message);}port=null;task=null;closing=false;sensorRate=null;ratePending=false;$('status').textContent='Disconnected';ui();resetLive();}
+$('connect').onclick=async()=>{if(!navigator.serial){$('status').textContent='USB serial is unavailable here. Open this file in desktop Chrome or Edge.';return;}connecting=true;ui();let selected;try{selected=await navigator.serial.requestPort();await selected.open({baudRate:Number($('baud').value)});port=selected;sensorRate=null;sensorScale=1;previousDevice=null;deviceElapsed=0;reader=port.readable.getReader();points=[];baseline=null;lastData=0;start=performance.now();$('bump').textContent='—';$('status').textContent='Connected · waiting for accelerometer readings';task=read();task.then(()=>{if(!closing)disconnect();});}catch(e){$('status').textContent=e.name==='NotFoundError'?'No USB port was selected.':e.message;log('Close other serial apps and check your USB data cable.');if(port)await disconnect();}finally{connecting=false;ui();}};
+$('disconnect').onclick=disconnect;
+$('record').onclick=()=>{
+ if(recording){cancelTrial('Trial canceled; partial data remains available for CSV export.');return;}
+ if(!port||!lastData||Date.now()-lastData>2000){log('Wait for live readings before recording.');return;}
+ if(rows.length>=100000){log('Export and clear data first.');return;}
+ if (!sensorRate || ratePending) { log('Upload the new sketch and wait for the sensor rate confirmation.'); return; }
+ trialMode=$('mode').value;label=trialMode==='train'?$('label').value.trim():'';
+ if(trialMode==='train'&&!label){log('Enter a material name for training.');$('label').focus();return;}
+ const candidates = trialMode === 'guess' ? guessExamples() : [];
+ if (trialMode === 'guess' && new Set(candidates.map(example => example.label)).size < 2) {
+  log('Include at least two trained materials to start guessing.');
+  return;
+ }
+ trialGuessExamples = trialMode === 'guess'
+  ? candidates.map(({id, label, features}) => ({id, label, features: [...features]}))
+  : null;
+ $('notice').textContent='';trial=new Date().toISOString();trialRows=[];completed=null;trialTaught=false;$('actual').value='';$('teach').disabled=true;
+ recordingStart=performance.now();lastAIProgress=recordingStart;recording=true;aiEvent('Collecting 10 seconds of sensor data',{mode:trialMode,trainingExamples:learned.length});$('prediction').textContent=trialMode==='guess'?'Recording… prediction will appear after 10 seconds.':'Recording training example for '+label+'…';ui();
+};
+function field(s){return '"'+String(s).replace(/"/g,'""')+'"';}
+$('export').onclick=()=>{const csv='trial_id,mode,material,received_seconds,device_timestamp,bump_strength,x,y,z\n'+rows.map(s=>[field(s.trial),field(s.mode),field(s.label),s.t,s.device??'',s.bump,s.x,s.y,s.z].join(',')).join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='accelerometer-'+Date.now()+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);};
+$('clear').onclick = () => {
+ if (recording || !rows.length) return;
+ if (!confirm('Reset the samples collected in this session? Export any recordings you want to keep first. Saved test results and training examples will still be available.')) return;
+ rows = [];
+ trialRows = [];
+ completed = null;
+ trialTaught = false;
+ trialGuessExamples = null;
+ $('actual').value = '';
+ $('teach').disabled = true;
+ $('timer').textContent = 'Record a 10-second trial. Keep this tab visible.';
+ $('prediction').textContent = 'Ready for a new recording.';
+ $('notice').textContent = 'Recorded samples reset.';
+ ui();
+ renderRecordingDownloads();
+};
+setInterval(()=>{if(port&&lastData&&Date.now()-lastData>2000)$('status').textContent='Connected · no recent readings';if($('dashboard').hidden)return;const canvas=$('graph'),w=canvas.clientWidth,h=280,r=devicePixelRatio||1;if(canvas.width!==Math.round(w*r)||canvas.height!==h*r){canvas.width=Math.round(w*r);canvas.height=h*r;}const c=canvas.getContext('2d');c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,w,h);let lo=0,hi=0.05;for(const p of points)hi=Math.max(hi,p.bump);hi*=1.1;c.font='12px system-ui';for(let i=0;i<=4;i++){const y=15+i*55;c.strokeStyle='#c6c6c6';c.beginPath();c.moveTo(60,y);c.lineTo(w-10,y);c.stroke();c.fillStyle='#505050';c.fillText((hi-i*(hi-lo)/4).toFixed(2),0,y+4);}if(points.length<2)return;const t0=points[0].t,span=Math.max(.001,points.at(-1).t-t0);['bump'].forEach((k,index)=>{c.strokeStyle=['#424242','#424242','#666666'][index];c.beginPath();points.forEach((p,i)=>{const x=60+(p.t-t0)/span*(w-70),y=15+(hi-p[k])/(hi-lo)*220;i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();});c.fillText('0 s',60,265);c.fillText(span.toFixed(1)+' s',w-65,265);},100);
+
+function cancelTrial(message){aiEvent('Recording canceled',message);recording=false;completed=null;$('teach').disabled=true;$('timer').textContent=message;log(message);ui();renderRecordingDownloads();}
+function features(samples){
+ aiEvent('Extracting vibration features',{samples:samples.length});
+ const a=samples.map(s=>s.bump),n=a.length,sorted=[...a].sort((x,y)=>x-y);
+ const mean=a.reduce((x,y)=>x+y,0)/n,sd=Math.sqrt(a.reduce((v,x)=>v+(x-mean)**2,0)/n);
+ const q=f=>sorted[Math.floor((n-1)*f)];
+ let bursts=0;const threshold=mean+sd;for(let i=1;i<n;i++)if(a[i]>threshold&&a[i-1]<=threshold)bursts++;
+ const duration=Math.max(.001,samples.at(-1).t-samples[0].t);
+ const result=[mean,sd,q(.1),q(.5),q(.9),q(.99),Math.sqrt(a.reduce((v,x)=>v+x*x,0)/n),bursts/duration];
+ aiEvent('Features calculated',Object.fromEntries(['mean','standardDeviation','percentile10','median','percentile90','percentile99','rms','burstsPerSecond'].map((name,i)=>[name,result[i]])));
+ return result;
+}
+function classify(f, candidates=guessExamples()){
+ const examples=candidates.filter(e=>!completed||e.id!==completed.id);
+ const labels=new Set(examples.map(e=>e.label));if(labels.size<2){aiEvent('Cannot classify: teach at least two materials');return null;}
+ aiEvent('Comparing with training examples',{examples:examples.length,materials:labels.size});
+ const means=f.map((_,j)=>examples.reduce((sum,e)=>sum+e.features[j],0)/examples.length);
+ const scales=means.map((m,j)=>Math.max(1e-6,Math.sqrt(examples.reduce((sum,e)=>sum+(e.features[j]-m)**2,0)/examples.length)));
+ aiEvent('Scaling distances using training variability',{scales});
+ const nearest=examples.map(e=>({label:e.label,d:Math.sqrt(f.reduce((sum,x,j)=>sum+((x-e.features[j])/scales[j])**2,0))})).sort((a,b)=>a.d-b.d).slice(0,3);
+ aiEvent('Nearest recordings — smaller distance means more similar',nearest);
+ const votes=new Map();for(const e of nearest)votes.set(e.label,(votes.get(e.label)||0)+1/(e.d+0.01));
+ const ranked=[...votes].sort((a,b)=>b[1]-a[1]);aiEvent('Weighted votes — these are not probabilities',ranked.map(([material,weight])=>({material,weight})));aiEvent('Prediction selected',{material:ranked[0][0]});return ranked[0][0];
+}
+function predict(f){
+ let winner;
+ if(completed?.mode==='guess'){
+  if (!completed.prediction) {
+   const candidates = trialGuessExamples ?? guessExamples();
+   winner = classify(f, candidates);
+   if (winner) completed.prediction = {label: winner, model: modelSignature(candidates), time: new Date().toISOString()};
+  }
+  winner=completed.prediction?.label;if(winner)aiEvent('Using locked test prediction',{material:winner});
+ }else winner=classify(f);
+ return winner?'Closest learned material: '+winner+'. Confirm the actual material below to score this test.':'Include at least two trained materials before predicting.';
+}
+function finishTrial(){
+ if(!recording)return;recording=false;
+ const span=trialRows.length>1?trialRows.at(-1).t-trialRows[0].t:0;
+ if(span<9.5||trialRows.length<sensorRate*9.5||Date.now()-lastData>2000){cancelTrial('Incomplete or slow capture: need 10 seconds with at least 95% of the requested samples. Try a lower rate if this repeats.');return;}
+ completed={id:trial,mode:trialMode,label,features:features(trialRows),samples:trialRows.length,duration:span,sampleRate:sensorRate,signalMode:'z-highspeed-8bit',sensorData:trialRows.map(({t,device,x,y,z,bump})=>({t,device,x,y,z,bump}))};
+ $('timer').textContent='Complete: '+trialRows.length+' readings over '+span.toFixed(1)+' seconds.';
+ $('prediction').textContent=trialMode==='guess'?predict(completed.features):'Training recording ready for '+label+'. Click Teach this recording to save it.';$('teach').disabled=trialMode!=='train';ui();renderRecordingDownloads();
+}
+function validModel(m){return m&&m.version===3&&m.signalMode==='z-highspeed-8bit'&&Array.isArray(m.examples)&&m.examples.length<=2000&&m.examples.every(e=>typeof e.label==='string'&&e.label.trim().length>0&&e.label.length<=100&&Array.isArray(e.features)&&e.features.length===8&&e.features.every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0)&&Number.isInteger(e.sampleRate)&&e.sampleRate>=100&&e.sampleRate<=2000);}
+function modelInfo(){renderRecordingDownloads();renderGuessChoices();renderEvaluation();renderTrainingRecordings();const counts=new Map();for(const e of learned)counts.set(e.label,(counts.get(e.label)||0)+1);$('modelInfo').textContent=learned.length?Array.from(counts,([k,v])=>k+': '+v+' trials').join(' · '):'No training examples yet.';}
+function renderTrainingRecordings() {
+ const tableBody = $('trainingRows');
+ const dateFormat = new Intl.DateTimeFormat(undefined, {dateStyle: 'medium', timeStyle: 'medium'});
+ const rows = learned.map((example, index) => {
+  const row = document.createElement('tr');
+  const date = Date.parse(example.id);
+  const values = ['#' + (index + 1), example.label, Number.isFinite(date) ? dateFormat.format(date) : 'Unavailable', Number.isSafeInteger(example.samples) ? example.samples : 'Unavailable'];
+  for (const value of values) {
+   const cell = document.createElement('td');
+   cell.textContent = value;
+   row.appendChild(cell);
+  }
+
+  const action = document.createElement('td');
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'danger';
+  remove.textContent = 'Remove';
+  remove.setAttribute('aria-label', 'Remove recording ' + (index + 1) + ' for ' + example.label);
+  remove.onclick = () => {
+   if (!confirm('Remove training recording #' + (index + 1) + ' for ' + example.label + '?')) return;
+   learned.splice(index, 1);
+   if (completed?.mode === 'train' && example.id === completed.id && trialTaught) {
+    $('prediction').textContent = 'This recording was removed from training. Record a new example when ready.';
+   }
+   const saved = persist();
+   $('trainingStatus').textContent = 'Removed recording #' + (index + 1) + ' for ' + example.label + (saved ? '.' : ' for this session. Save a model backup to keep the change.');
+   const nextButton = tableBody.querySelector('button');
+   (nextButton || $('trainingRecordings').querySelector('summary')).focus();
+  };
+  const changeMaterial = document.createElement('button');
+  changeMaterial.type = 'button';
+  changeMaterial.textContent = 'Change material';
+  changeMaterial.setAttribute('aria-label', 'Change material for recording ' + (index + 1) + ', currently ' + example.label);
+  changeMaterial.onclick = () => {
+   const entered = window.prompt('Correct material for recording #' + (index + 1), example.label);
+   if (entered === null) return;
+   const material = entered.trim();
+   if (!material || material.length > 100) {
+    $('trainingStatus').textContent = 'Enter a material name between 1 and 100 characters.';
+    return;
+   }
+   if (material === example.label) return;
+
+   const previousMaterial = example.label;
+   example.label = material;
+   if (completed?.mode === 'train' && example.id === completed.id && trialTaught) {
+    completed.label = material;
+    $('prediction').textContent = 'This recording is now taught as ' + material + '.';
+   }
+   const saved = persist();
+   $('trainingStatus').textContent = 'Changed recording #' + (index + 1) + ' from ' + previousMaterial + ' to ' + material + (saved ? '.' : ' for this session. Save a model backup to keep the change.');
+   tableBody.rows[learned.length - 1 - index].querySelector('button').focus();
+  };
+  action.append(changeMaterial, ' ', remove);
+  row.appendChild(action);
+  return row;
+ });
+ tableBody.replaceChildren(...rows.reverse());
+ $('trainingTable').hidden = learned.length === 0;
+ $('trainingEmpty').hidden = learned.length > 0;
+ $('trainingStatus').textContent = '';
+}
+function persist() {
+ let saved = true;
+ try {
+  localStorage.setItem(MODEL_KEY, JSON.stringify({version: 3, signalMode: 'z-highspeed-8bit', examples: learned}));
+ } catch {
+  saved = false;
+  log('Browser storage unavailable. Save a model backup before closing.');
+ }
+ modelInfo();
+ return saved;
+}
+$('mode').onchange=()=>ui();
+$('guess').onclick=()=>{if(!completed||recording)return;$('prediction').textContent=predict(completed.features);evaluationControls();};
+$('teach').onclick=()=>{
+ if(!completed||trialTaught||completed.mode!=='train'||recording)return;const name=completed.label;if(!name){log('Enter the actual material name, then click Teach.');return;}
+ if(learned.length>=2000){log('Model limit reached. Save a backup before clearing examples.');return;}
+ const {sensorData,...example}=completed;learned.push({...example,label:name});aiEvent('Training example saved',{material:name,examples:learned.length});trialTaught=true;$('teach').disabled=true;persist();log('Taught one recording as '+name+'. Test on a fresh recording next.');
+};
+$('backup').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({version:3,signalMode:'z-highspeed-8bit',examples:learned},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='surface-vibration-model.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);};
+$('legacyBackup').onclick = () => {
+ try {
+  const raw = localStorage.getItem('surface-vibration-model-z-v2') || localStorage.getItem('surface-vibration-model-v1');
+  if (!raw) { log('No earlier model is saved in this browser.'); return; }
+  downloadTestFile(raw, 'application/json', 'surface-vibration-earlier-model.json');
+ } catch { log('Earlier browser data could not be read.'); }
+};
+$('restore').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>5000000)throw Error('Backup is too large.');const m=JSON.parse(await file.text());if(!validModel(m))throw Error('This mode requires a v3 high-speed Z-axis backup. Record fresh training at the selected rate.');if(learned.length&&!confirm('Replace current training examples with this backup?'))return;learned=m.examples;persist();$('prediction').textContent='Model restored. Record a fresh test trial.';}catch(error){log(error.message);}finally{e.target.value='';}};
+$('resetModel').onclick=()=>{if(confirm('Delete all training examples? Save a backup first.')){learned=[];persist();$('prediction').textContent='Training examples cleared.';}};
+
+function guessExamples() {
+ return learned.filter(example => !excludedGuessMaterials.has(example.label) && example.sampleRate === sensorRate);
+}
+function modelSignature(examples = guessExamples()) {
+ return JSON.stringify({signalMode:'z-highspeed-8bit',sampleRate:sensorRate,examples:examples.map(example => [example.label, example.features])});
+}
+function updateGuessChoicesStatus() {
+ const count = new Set(guessExamples().map(example => example.label)).size;
+ $('resetGuessChoices').disabled = !excludedGuessMaterials.size;
+ $('guessChoicesStatus').textContent = count < 2
+  ? 'Include at least two trained materials to start guessing.'
+  : count + ' materials included in guesses.';
+}
+$('resetGuessChoices').onclick = () => {
+ excludedGuessMaterials.clear();
+ for (const checkbox of $('guessChoices').querySelectorAll('input')) checkbox.checked = true;
+ $('notice').textContent = '';
+ updateGuessChoicesStatus();
+ renderEvaluation();
+};
+function renderGuessChoices() {
+ const materials = [...new Set(learned.map(example => example.label))].sort();
+ const controls = materials.map(material => {
+  const label = document.createElement('label');
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  checkbox.style.display = 'inline';
+  checkbox.checked = !excludedGuessMaterials.has(material);
+  checkbox.onchange = () => {
+   if (checkbox.checked) excludedGuessMaterials.delete(material);
+   else excludedGuessMaterials.add(material);
+   $('notice').textContent = '';
+   updateGuessChoicesStatus();
+   renderEvaluation();
+  };
+  label.append(checkbox, ' ' + material);
+  return label;
+ });
+ $('guessChoices').replaceChildren(...controls);
+ updateGuessChoicesStatus();
+}
+function evaluationControls(){
+ const valid=!resultsLoading&&completed?.mode==='guess'&&completed.prediction&&!recording;
+ const scored=valid&&testResults.some(t=>t.id===completed.id);
+ $('score').disabled=!valid||scored;
+ $('actual').disabled=!valid||scored;
+ $('teachAfterGuess').disabled=!valid||scored;
+ $('evaluationStatus').textContent=scored?'Result saved in this session with its available recording. Download a backup to keep it.':valid?'Prediction is locked. Enter the actual material to score it.':'Complete a Guess trial to add a test result.';
+}
+function matrixLabels(results) {
+ return [...new Set(results.flatMap(test => [test.actual, test.predicted]))].sort();
+}
+function matrixData(results, hidden = new Set()) {
+ const labels = matrixLabels(results).filter(label => !hidden.has(label));
+ const visible = results.filter(test => !hidden.has(test.actual));
+ const columns = [...labels];
+ if (visible.some(test => hidden.has(test.predicted))) columns.push(null);
+
+ const rowIndex = new Map(labels.map((label, index) => [label, index]));
+ const columnIndex = new Map(columns.map((label, index) => [label, index]));
+ const cells = labels.map(() => columns.map(() => 0));
+ for (const test of visible) {
+  const prediction = hidden.has(test.predicted) ? null : test.predicted;
+  cells[rowIndex.get(test.actual)][columnIndex.get(prediction)]++;
+ }
+ return {labels, columns, cells, correct: visible.filter(test => test.actual === test.predicted).length, total: visible.length};
+}
+function accuracyText(data) {
+ return `${data.correct} / ${data.total} correct · ${(100 * data.correct / data.total).toFixed(1)}% observed test accuracy`;
+}
+function renderMatrix(container, data, name) {
+ if (!data.total) {
+  container.replaceChildren();
+  return;
+ }
+
+ const table = document.createElement('table');
+ table.setAttribute('aria-label', name);
+ function cell(row, text, scope, color) {
+  const element = document.createElement(scope ? 'th' : 'td');
+  element.textContent = text;
+  if (scope) element.scope = scope;
+  element.style.cssText = 'padding:12px;border:1px solid #999999;text-align:center';
+  if (color) element.style.background = color;
+  row.appendChild(element);
+ }
+
+ const head = table.insertRow();
+ cell(head, 'Actual ↓ / Predicted →', 'col');
+ for (const label of data.columns) cell(head, label ?? 'Hidden predictions', 'col');
+ data.labels.forEach((label, i) => {
+  const row = table.insertRow();
+  cell(row, label, 'row');
+  data.cells[i].forEach((count, j) => {
+   const color = count ? (label === data.columns[j] ? '#d4e5db' : '#efd9d7') : '';
+   cell(row, count, null, color);
+  });
+ });
+ container.replaceChildren(table);
+}
+function renderFilteredEvaluation(results) {
+ const data = matrixData(results, hiddenMatrixMaterials);
+ const hiddenCount = results.length - data.total;
+ $('filteredAccuracy').textContent = data.total
+  ? `${accuracyText(data)} · ${hiddenCount} of ${results.length} tests hidden`
+  : results.length ? `No visible tests · ${hiddenCount} of ${results.length} tests hidden` : 'Save a test to choose which materials to show.';
+ renderMatrix($('filteredMatrix'), data, 'Filtered confusion matrix');
+}
+function renderMatrixFilters(results) {
+ const labels = matrixLabels(results);
+ const inputs = labels.map(material => {
+  const label = document.createElement('label');
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.style.display = 'inline';
+  input.checked = !hiddenMatrixMaterials.has(material);
+  input.onchange = () => {
+   if (input.checked) hiddenMatrixMaterials.delete(material);
+   else hiddenMatrixMaterials.add(material);
+   renderFilteredEvaluation(results);
+  };
+  label.append(input, ' ' + material);
+  return label;
+ });
+ $('matrixFilters').replaceChildren(...inputs);
+ $('showAllMaterials').disabled = !labels.length;
+ $('showAllMaterials').onclick = () => {
+  hiddenMatrixMaterials.clear();
+  for (const input of $('matrixFilters').querySelectorAll('input')) input.checked = true;
+  renderFilteredEvaluation(results);
+ };
+ renderFilteredEvaluation(results);
+}
+function renderEvaluation(){
+ const candidates = guessExamples();
+ const signature = modelSignature(candidates);
+ const activeMaterials = [...new Set(candidates.map(example => example.label))].sort();
+ $('evaluationMaterials').textContent = activeMaterials.length
+  ? 'Materials included in this evaluation · ' + activeMaterials.join(', ')
+  : 'Include trained materials to view their evaluation.';
+ const currentResults = testResults.filter(test => test.model === signature);
+ const taughtIds = new Set(learned.map(example => example.id));
+ const results = testResults.filter(test => test.model === signature ||
+  ((sensorRate === null || test.sampleRate === sensorRate) &&
+   (test.usedForTraining || taughtIds.has(test.id))));
+ const data = matrixData(results);
+ if (results.length > currentResults.length) {
+  $('evaluationMaterials').textContent += ' · Includes Guess + Teach trials scored before their examples were added.';
+ }
+ $('accuracy').textContent=data.total?accuracyText(data):'No scored tests for this model yet.';
+ renderMatrix($('matrix'), data, 'Full confusion matrix');
+ $('matrixEmpty').hidden=!!data.total;
+ renderMatrixFilters(results);
+ const options=[...new Set(learned.map(e=>e.label))].sort().map(l=>{const o=document.createElement('option');o.value=l;return o;});$('materials').replaceChildren(...options);
+ if (!recording && completed?.prediction && completed.prediction.model !== signature) {
+  $('evaluationMaterials').textContent += ' · The last prediction used a different set of training examples.';
+ }
+ $('exportTests').disabled=!testResults.length;$('exportBundle').disabled=!testResults.length;$('exportTestSamples').disabled=!testResults.some(t=>t.sensorData?.length);$('clearTests').disabled=resultsLoading||!currentResults.length;evaluationControls();
+}
+function openResultsDatabase() {
+ return new Promise((resolve, reject) => {
+  const request = indexedDB.open('surface-vibration-recordings', 1);
+  request.onupgradeneeded = () => request.result.createObjectStore('tests');
+  request.onsuccess = () => resolve(request.result);
+  request.onerror = () => reject(request.error);
+  request.onblocked = () => reject(new Error('Recording storage is blocked by another tab.'));
+ });
+}
+function storeResults(snapshot) {
+ return new Promise((resolve, reject) => {
+  const transaction = resultsDatabase.transaction('tests', 'readwrite');
+  transaction.objectStore('tests').put(snapshot, 'results');
+  transaction.oncomplete = resolve;
+  transaction.onabort = () => reject(transaction.error);
+ });
+}
+async function loadResults() {
+ try {
+  resultsDatabase = await openResultsDatabase();
+  const stored = await new Promise((resolve, reject) => {
+   const request = resultsDatabase.transaction('tests').objectStore('tests').get('results');
+   request.onsuccess = () => resolve(request.result);
+   request.onerror = () => reject(request.error);
+  });
+  if (Array.isArray(stored)) testResults = stored;
+  else if (testResults.length) await storeResults(testResults);
+ } catch {
+  $('storageStatus').textContent = 'Recording storage is unavailable. Export results and recordings before closing.';
+ } finally {
+  resultsLoading = false;
+  renderEvaluation();
+  renderRecordingDownloads();
+ }
+}
+function saveTests() {
+ const snapshot = testResults.slice();
+ const generation = ++saveGeneration;
+ testsUnsaved = true;
+ $('storageStatus').textContent = 'Saving results and recordings…';
+ renderEvaluation();
+ renderRecordingDownloads();
+ saveQueue = saveQueue.then(async () => {
+  try {
+   if (!resultsDatabase) resultsDatabase = await openResultsDatabase();
+   await storeResults(snapshot);
+   if (generation === saveGeneration) {
+    testsUnsaved = false;
+    $('storageStatus').textContent = 'Results and recordings saved in this browser.';
+   }
+  } catch {
+   if (generation === saveGeneration) {
+    $('storageStatus').textContent = 'Browser storage is full or unavailable. Download results + recordings (JSON) before closing.';
+   }
+  }
+ });
+}
+function downloadTestFile(contents,type,name){const url=URL.createObjectURL(new Blob([contents],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}
+function availableRecordings() {
+ const recordings = new Map();
+ const trainingLabels = new Map(learned.map(example => [example.id, example.label]));
+ for (const sample of rows) {
+  if (recording && sample.trial === trial) continue;
+  if (!recordings.has(sample.trial)) {
+   recordings.set(sample.trial, {
+    id: sample.trial, mode: sample.mode,
+    material: trainingLabels.get(sample.trial) ?? sample.label, samples: []
+   });
+  }
+  recordings.get(sample.trial).samples.push(sample);
+ }
+ for (const result of testResults) {
+  if (!result.sensorData?.length) continue;
+  recordings.set(result.id, {
+   id: result.id, mode: 'guess', material: result.actual, predicted: result.predicted,
+   predictionTime: result.time, samples: result.sensorData
+  });
+ }
+ return [...recordings.values()].sort((a, b) => b.id.localeCompare(a.id));
+}
+function recordingCSV(entry) {
+ const header = 'trial_id,mode,actual_material,predicted_material,prediction_time,trial_seconds,received_seconds,device_timestamp,vibration_amplitude,x,y,z';
+ const metadata = [entry.id, entry.mode, entry.material ?? '', entry.predicted ?? '', entry.predictionTime ?? ''].map(field);
+ const first = entry.samples[0].t;
+ const readings = entry.samples.map(sample => [
+  ...metadata, sample.t - first, sample.t, sample.device ?? '', sample.bump, sample.x, sample.y, sample.z
+ ].join(','));
+ return [header, ...readings].join('\r\n');
+}
+function renderRecordingDownloads() {
+ if (!$('recordingFiles').open) return;
+ const entries = availableRecordings();
+ const items = entries.map(entry => {
+  const item = document.createElement('li');
+  const material = entry.material || 'Unlabeled test';
+  const kind = entry.mode === 'train' ? 'Training' : 'Test';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = 'Download CSV';
+  button.setAttribute('aria-label', 'Download CSV for ' + material + ', ' + entry.id);
+  button.onclick = () => {
+   const filename = entry.id.replace(/[^a-zA-Z0-9-]/g, '-');
+   downloadTestFile(recordingCSV(entry), 'text/csv', 'recording-' + filename + '.csv');
+  };
+  item.append(button, ' ' + material + ' · ' + kind + ' · ' + entry.id + ' · ' + entry.samples.length + ' readings');
+  return item;
+ });
+ $('recordingDownloads').replaceChildren(...items);
+ $('recordingFilesEmpty').hidden = entries.length > 0;
+}
+$('recordingFiles').addEventListener('toggle', renderRecordingDownloads);
+function resultsBundle(){return {version:1,exportedAt:new Date().toISOString(),sensorColumns:{t:'Seconds since serial connection (browser clock)',device:'Device timestamp as received; null when absent',x:'Acceleration X, sketch units',y:'Acceleration Y, sketch units',z:'Acceleration Z, sketch units',bump:'Absolute baseline-removed Z acceleration for z-vibration models; legacy models use acceleration magnitude'},notes:'Older results may have no sensor recording. Each model field identifies the training examples. Z-axis models also include signalMode. Legacy model arrays use acceleration magnitude.',results:testResults};}
+$('exportBundle').onclick=()=>downloadTestFile(JSON.stringify(resultsBundle(),null,2),'application/json','material-results-and-recordings-'+Date.now()+'.json');
+function testSensorCSV(){
+ const models=[...new Set(testResults.map(t=>t.model))];
+ const lines=['model_version,trial_id,actual,predicted,correct,prediction_time,trial_seconds,received_seconds,device_timestamp,vibration_amplitude,x,y,z'];
+ for(const t of testResults)for(const s of t.sensorData||[])lines.push([models.indexOf(t.model)+1,field(t.id),field(t.actual),field(t.predicted),t.actual===t.predicted?1:0,field(t.time),s.t-t.sensorData[0].t,s.t,s.device??'',s.bump,s.x,s.y,s.z].join(','));
+ return lines.join('\n');
+}
+$('exportTestSamples').onclick=()=>downloadTestFile(testSensorCSV(),'text/csv','material-test-sensor-data-'+Date.now()+'.csv');
+$('score').onclick=()=>{
+ if(resultsLoading||recording||completed?.mode!=='guess'||!completed.prediction||testResults.some(t=>t.id===completed.id))return;
+ const actual=$('actual').value.trim();if(!actual){log('Enter the actual material to score this test.');return;}
+ if(testResults.length>=5000){log('Test storage limit reached. Export results and clear an evaluation.');return;}
+ const willTeach = $('teachAfterGuess').checked && learned.length < 2000 &&
+  !learned.some(example => example.id === completed.id);
+ testResults.push({usedForTraining:willTeach,id:completed.id,actual,predicted:completed.prediction.label,model:completed.prediction.model,time:completed.prediction.time,features:[...completed.features],duration:completed.duration,sampleCount:completed.samples,sampleRate:completed.sampleRate,signalMode:completed.signalMode,sensorData:completed.sensorData?.map(s=>({...s}))||null});saveTests();aiEvent('Test result and recording saved',{material:actual,predicted:completed.prediction.label,samples:completed.sensorData?.length||0});
+ if (!$('teachAfterGuess').checked || learned.some(example => example.id === completed.id)) return;
+ if (learned.length >= 2000) {
+  log('Test recorded. The training library is full, so the example was not added.');
+  return;
+ }
+ const {id, features, samples, duration, sampleRate, signalMode} = completed;
+ learned.push({id, label: actual, mode: 'train', features: [...features], samples, duration, sampleRate, signalMode});
+ const saved = persist();
+ log('Recorded the original guess and taught the trial as ' + actual + '.' +
+  (saved ? ' The original score is in the confusion matrix.' : ' Download a model backup to keep the new training example.'));
+ aiEvent('Confirmed test added to training', {material: actual, examples: learned.length});
+
+};
+$('exportTests').onclick=()=>{
+ const models=[...new Set(testResults.map(t=>t.model))];
+ const csv='model_version,trial_id,actual,predicted,correct,prediction_time\n'+testResults.map(t=>[models.indexOf(t.model)+1,field(t.id),field(t.actual),field(t.predicted),t.actual===t.predicted?1:0,field(t.time)].join(',')).join('\n');
+ const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'})),a=document.createElement('a');a.href=url;a.download='material-test-results.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
+};
+$('clearTests').onclick=()=>{if(confirm('Clear test results for the current model? Export first to preserve them.')){const signature=modelSignature();testResults=testResults.filter(t=>t.model!==signature);saveTests();}};
+try{const data=JSON.parse(localStorage.getItem(TEST_KEY)||'[]');if(Array.isArray(data)&&data.length<=5000&&data.every(t=>t&&['id','actual','predicted','model','time'].every(k=>typeof t[k]==='string')))testResults=data;}catch{log('Saved test results could not be read.');}
+try{const raw=localStorage.getItem(MODEL_KEY);if(raw){const m=JSON.parse(raw);if(validModel(m))learned=m.examples;else log('Saved model is incompatible. Restore a valid backup.');}}catch{log('Could not load browser training data.');}modelInfo();
+loadResults();
+setInterval(()=>{if(!recording)return;if(Date.now()-lastData>2000){cancelTrial('Sensor data stopped. Trial canceled.');return;}const elapsed=performance.now()-recordingStart;if(elapsed>=10000)finishTrial();else $('timer').textContent='Recording: '+Math.ceil((10000-elapsed)/1000)+' seconds remaining · '+trialRows.length+' readings';},100);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&recording)cancelTrial('Tab hidden: trial canceled to avoid timing gaps. Keep this tab visible.');});
+
+$('clearActivity').onclick=()=>{$('aiActivity').textContent='';};
+$('aiSource').textContent=[features,guessExamples,classify,predict,$('teach').onclick].map(fn=>fn.toString()).join('\n\n');
+
+function refreshDiagnostics(){
+ $('trialProgress').value=recording?Math.min(10,(performance.now()-recordingStart)/1000):completed?10:0;
+ if($('advanced').hidden)return;
+ const first=points[0],last=points.at(-1);
+ const deviceSpan=first&&last&&first.device!==null&&last.device!==null?(last.device-first.device)/1e6:0;
+ const span=deviceSpan>0?deviceSpan:first&&last?last.t-first.t:0;
+ const stats=[['Recent sample rate',span>0?((points.length-1)/span).toFixed(1)+' Hz':'—'],['Last reading',lastData?((Date.now()-lastData)/1000).toFixed(1)+' s ago':'—'],['Training recordings',learned.length],['Known materials',new Set(learned.map(e=>e.label)).size],['Last trial length',completed?completed.duration.toFixed(2)+' s':'—'],['Last trial samples',completed?completed.samples:'—']];
+ $('diagnostics').replaceChildren(...stats.map(([label,value])=>{const div=document.createElement('div'),b=document.createElement('b'),text=document.createElement('span');text.textContent=label;b.textContent=value;div.appendChild(text);div.appendChild(b);return div;}));
+ function row(values){const tr=document.createElement('tr');for(const value of values){const td=document.createElement('td');td.textContent=value;tr.appendChild(td);}return tr;}
+ $('rawReadings').replaceChildren(...points.slice(-5).map(s=>row([s.t,s.x,s.y,s.z,s.bump].map(v=>v.toFixed(4)))));
+ const names=['Mean amplitude','Standard deviation','10th percentile','Median','90th percentile','99th percentile','RMS amplitude','Bursts per second'];
+ $('featureEmpty').hidden=!!completed;
+ $('featureValues').replaceChildren(...(completed?completed.features.map((v,i)=>row([names[i],v.toPrecision(6)])):[]));
+}
+const viewTabs = [$('dashboardTab'), $('advancedTab')];
+function selectView(selectedTab) {
+ for (const tab of viewTabs) {
+  const selected = tab === selectedTab;
+  tab.setAttribute('aria-selected', String(selected));
+  tab.tabIndex = selected ? 0 : -1;
+  $(tab.getAttribute('aria-controls')).hidden = !selected;
+ }
+ window.scrollTo(0, 0);
+ selectedTab.focus({preventScroll: true});
+ refreshDiagnostics();
+}
+for (const [index, tab] of viewTabs.entries()) {
+ tab.addEventListener('click', () => selectView(tab));
+ tab.addEventListener('keydown', event => {
+  const nextIndex = {ArrowLeft: 1 - index, ArrowRight: 1 - index, Home: 0, End: 1}[event.key];
+  if (nextIndex === undefined) return;
+  event.preventDefault();
+  selectView(viewTabs[nextIndex]);
+ });
+}
+setInterval(refreshDiagnostics,500);
+setInterval(() => {
+ if (!port || recording) return;
+ if (ratePending && Date.now()-lastRateRequest>3000) {
+  ratePending=false; updateRateControls();
+  $('rateStatus').textContent='Rate command timed out. Check the sketch and baud rate.';
+ }
+ if (!sensorRate && Date.now()-lastRateRequest>2000) {
+  lastRateRequest=Date.now();
+  sendSensorCommand('INFO').catch(error=>log(error.message));
+ }
+},1000);
+$('downloadActivity').onclick=()=>downloadTestFile($('aiActivity').textContent,'text/plain','ai-activity-'+Date.now()+'.txt');
+
+window.addEventListener('beforeunload',e=>{if(port||rows.length||testsUnsaved){e.preventDefault();e.returnValue='';}});ui();
+// Live FFT inference. These features match fft_binary_rf.py.
+const LIVE_WINDOW = 500;
+const liveBuffer = new Float64Array(LIVE_WINDOW);
+const liveHann = Float64Array.from(liveBuffer, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / (LIVE_WINDOW - 1)));
+let liveModel = null, liveCount = 0, liveCursor = 0, liveSince = 0, liveTime = null;
+let liveBasis;
+function liveFeatures(signal) {
+ if (!liveBasis) {
+  const size = LIVE_WINDOW * (LIVE_WINDOW / 2);
+  liveBasis = {cos: new Float64Array(size), sin: new Float64Array(size)};
+  for (let k = 1; k <= LIVE_WINDOW / 2; k++) {
+   for (let i = 0; i < LIVE_WINDOW; i++) {
+    const angle = 2 * Math.PI * k * i / LIVE_WINDOW;
+    const index = (k - 1) * LIVE_WINDOW + i;
+    liveBasis.cos[index] = Math.cos(angle);
+    liveBasis.sin[index] = Math.sin(angle);
+   }
+  }
+ }
+ const mean = signal.reduce((sum, value) => sum + value, 0) / LIVE_WINDOW;
+ const windowed = Float64Array.from(signal, (value, i) => (value - mean) * liveHann[i]);
+ const bands = new Float64Array(10);
+ for (let k = 0; k < LIVE_WINDOW / 2; k++) {
+  let re = 0, im = 0;
+  for (let i = 0; i < LIVE_WINDOW; i++) {
+   const offset = k * LIVE_WINDOW + i;
+   re += windowed[i] * liveBasis.cos[offset];
+   im += windowed[i] * liveBasis.sin[offset];
+  }
+  bands[Math.floor(k / 25)] += (re * re + im * im) / (LIVE_WINDOW / 2) ** 2;
+ }
+ return bands.map(power => Math.log1p(Math.sqrt(power) * 1000));
+}
+function livePredict(model, features) {
+ // Scikit-learn casts decision inputs to float32 and averages leaf probabilities.
+ let probability = 0;
+ for (const tree of model.trees) {
+  let node = tree[0];
+  while (node.length === 4) {
+   const [feature, threshold, left, right] = node;
+   node = tree[Math.fround(features[feature]) <= threshold ? left : right];
+  }
+  probability += node[0];
+ }
+ return model.classes[probability >= model.trees.length / 2 ? 0 : 1];
+}
+function validLiveModel(model) {
+ return model?.format === 'svl-fft-rf-v1' &&
+  Number.isInteger(model.sample_rate) && model.sample_rate >= 100 && model.sample_rate <= 2000 &&
+  Array.isArray(model.classes) && model.classes.join(',') === 'P120,P1500' && model.classes.length === 2 &&
+  Array.isArray(model.trees) && model.trees.length > 0 && model.trees.length <= 200 &&
+  model.trees.every(tree => Array.isArray(tree) && tree.length > 0 &&
+   tree.every((node, i) => Array.isArray(node) && node.every(Number.isFinite) &&
+    (node.length === 1 ? node[0] >= 0 && node[0] <= 1 :
+     node.length === 4 && Number.isInteger(node[0]) && node[0] >= 0 && node[0] < 10 &&
+     node.slice(2).every(child => Number.isInteger(child) && child > i && child < tree.length))));
+}
+function liveStride() {
+ return Math.round(LIVE_WINDOW * (100 - Number($('liveOverlap').value)) / 100);
+}
+function resetLive() {
+ liveCount = liveCursor = liveSince = 0;
+ liveTime = null;
+ const stride = liveStride();
+ $('liveTiming').textContent = sensorRate
+  ? `500 samples (${(500 / sensorRate).toFixed(2)} s) · update every ${stride} samples (${(stride / sensorRate).toFixed(3)} s)`
+  : `500 samples · update every ${stride} samples. Connect the sensor to see timing.`;
+ $('livePrediction').textContent = !liveModel ? 'Load a model JSON exported by the Python script.'
+  : !$('liveEnabled').checked ? 'Live prediction paused.'
+  : !sensorRate ? 'Connect the Arduino.'
+  : sensorRate !== liveModel.sample_rate ? `Set the Arduino to ${liveModel.sample_rate} Hz to use this model.`
+  : 'Collecting the first 500 samples…';
+}
+function updateLive(sample) {
+ if (!liveModel || !$('liveEnabled').checked || ratePending ||
+     sensorRate !== liveModel.sample_rate || sample.device === null) return;
+ if (liveTime !== null && (sample.t <= liveTime || sample.t - liveTime > 1.5 / sensorRate)) resetLive();
+ liveTime = sample.t;
+ liveBuffer[liveCursor] = sample.bump;
+ liveCursor = (liveCursor + 1) % LIVE_WINDOW;
+ if (liveCount < LIVE_WINDOW) {
+  liveCount++;
+  if (liveCount < LIVE_WINDOW) return;
+ } else if (++liveSince < liveStride()) return;
+ liveSince = 0;
+ const signal = Float64Array.from(liveBuffer, (_, i) => liveBuffer[(liveCursor + i) % LIVE_WINDOW]);
+ $('livePrediction').textContent = 'Live guess: ' + livePredict(liveModel, liveFeatures(signal));
+}
+$('liveModel').onchange = async event => {
+ const input = event.currentTarget;
+ const file = input.files[0];
+ if (!file) return;
+ liveModel = null;
+ try {
+  if (file.size > 25 * 1024 * 1024) throw Error('The model file exceeds 25 MB.');
+  const model = JSON.parse(await file.text());
+  if (input.files[0] !== file) return;
+  if (!validLiveModel(model)) throw Error('Select a P120/P1500 model JSON exported by fft_binary_rf.py.');
+  liveModel = model;
+  resetLive();
+ } catch (error) {
+  if (input.files[0] !== file) return;
+  resetLive();
+  $('livePrediction').textContent = error.message;
+ }
+};
+$('liveEnabled').onchange = resetLive;
+$('liveOverlap').onchange = resetLive;
+setInterval(() => {
+ if (liveTime !== null && Date.now() - lastData > 2000) {
+  resetLive();
+  $('livePrediction').textContent = 'Waiting for fresh sensor readings.';
+ }
+}, 500);
+// End live FFT inference.
+
+resetLive();
+</script></body></html>
