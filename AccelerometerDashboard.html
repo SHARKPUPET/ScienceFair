@@ -59,7 +59,7 @@ dialog { width:min(600px,92vw); max-height:85vh; overflow:auto; background:var(-
 dialog::backdrop { background:#0006; }
 .release-list { padding-left:20px; line-height:1.6; }
 </style></head><body>
-<header><div><div class="app-identity"><h1>Surface Vibration Lab</h1><button type="button" id="versionButton" class="version-link" aria-haspopup="dialog">v2.5.1 · Z-axis</button></div><p class="release-date">Updated December 13, 2026</p><p>Record, teach, and identify materials.</p></div><a href="https://sharkpupet.github.io/material-explorer/" rel="noopener" target="_blank">Material Explorer ↗</a></header>
+<header><div><div class="app-identity"><h1>Surface Vibration Lab</h1><button type="button" id="versionButton" class="version-link" aria-haspopup="dialog">v2.6.0 · Z-axis</button></div><p class="release-date">Updated December 13, 2026</p><p>Record, teach, and identify materials.</p></div><a href="https://sharkpupet.github.io/material-explorer/" rel="noopener" target="_blank">Material Explorer ↗</a></header>
 <div aria-label="Lab views" class="view-tabs" role="tablist">
 <button aria-controls="dashboard" aria-selected="true" id="dashboardTab" role="tab" type="button">Dashboard</button>
 <button aria-controls="advanced" aria-selected="false" id="advancedTab" role="tab" tabindex="-1" type="button">Advanced</button>
@@ -67,7 +67,22 @@ dialog::backdrop { background:#0006; }
 <main>
 <div aria-labelledby="dashboardTab" id="dashboard" role="tabpanel" tabindex="0">
 
-<section id="connection"><h2>Arduino</h2><p>Use desktop Chrome or Edge. Close Serial Monitor before connecting.</p><div class="actions"><button class="primary" id="connect">Connect Arduino</button><button disabled="" id="disconnect">Disconnect</button><p id="status" role="status">Disconnected</p></div><div class="actions"><label>Samples per second<input id="sampleRate" type="number" min="100" max="2000" step="1" value="2000"/></label><button id="applyRate" disabled>Apply rate</button></div><p id="rateStatus" role="status">Upload the new 1,000,000-baud sketch. Adjustable 100–2,000 Hz at 8-bit resolution.</p><p class="hint"><a href="arduino/accelerometer/accelerometer.ino" download>Download Arduino sketch</a></p><details><summary>Connection settings</summary><label>Baud rate<select id="baud"><option>9600</option><option>115200</option><option selected="">1000000</option><option>57600</option><option>38400</option></select></label><p class="hint">Match Serial.begin() in your Arduino sketch.</p></details></section>
+<nav class="actions" aria-label="Dashboard shortcuts">
+<button data-jump="trainingRecordings">Edit training recordings</button>
+<button data-jump="recordingFiles">Recording files</button>
+<button data-jump="results">Confusion matrix</button>
+<button id="reviewErrors">Review errors</button>
+<button data-jump="helpOptions">Troubleshooting</button>
+</nav>
+<details id="helpOptions"><summary>Fix a dashboard problem</summary>
+<p>Connection failed? Close Serial Monitor and other tabs using the Arduino. Use desktop Chrome or Edge and check the USB cable.</p>
+<div class="actions"><button data-jump="connection">Connection settings</button><button data-jump="advanced">Sensor diagnostics</button></div>
+<p>Missing training data? Use the same browser and site as before. Match the recording rate and include at least two materials. Forest training needs raw readings.</p>
+<div class="actions"><button data-jump="trainingRecordings">Check labels</button><button data-jump="recording">Record again</button><button data-jump="liveIdentification">Live model</button></div>
+<p>Storage full? Save both backups before clearing anything. Results JSON and training backups are separate from saved forests.</p>
+<div class="actions"><button data-action="exportBundle">Save results + recordings</button><button data-action="backup">Save training backup</button></div>
+</details>
+<section id="connection"><h2>Arduino</h2><p>Use desktop Chrome or Edge. Close Serial Monitor before connecting.</p><div class="actions"><button class="primary" id="connect">Connect Arduino</button><button disabled="" id="disconnect">Disconnect</button><p id="status" role="status">Disconnected</p><button data-jump="helpOptions">Connection help</button></div><div class="actions"><label>Samples per second<input id="sampleRate" type="number" min="100" max="2000" step="1" value="2000"/></label><button id="applyRate" disabled>Apply rate</button></div><p id="rateStatus" role="status">Upload the new 1,000,000-baud sketch. Adjustable 100–2,000 Hz at 8-bit resolution.</p><p class="hint"><a href="arduino/accelerometer/accelerometer.ino" download>Download Arduino sketch</a></p><details><summary>Connection settings</summary><label>Baud rate<select id="baud"><option>9600</option><option>115200</option><option selected="">1000000</option><option>57600</option><option>38400</option></select></label><p class="hint">Match Serial.begin() in your Arduino sketch.</p></details></section>
 <div class="lab-workspace"><div class="lab-controls"><section id="recording"><h2>Record</h2><label>Activity<select id="mode"><option value="train">Train a material</option><option value="guess">Guess a material</option></select></label><p id="modeHint"></p>
 <fieldset hidden="" id="guessOptions">
 <legend>Include in guesses</legend>
@@ -75,7 +90,7 @@ dialog::backdrop { background:#0006; }
 <div class="actions" id="guessChoices"></div>
 <button disabled="" id="resetGuessChoices" type="button">Reset guess selection</button>
 <p class="hint" id="guessChoicesStatus"></p>
-</fieldset><input aria-label="Training material name" id="label" maxlength="100" placeholder="Material name, e.g. wood"/><p id="timer" role="status">Record a 10-second trial. Keep this tab visible.</p><progress aria-label="Recording progress" id="trialProgress" max="10" value="0"></progress><div class="actions"><button class="primary" disabled="" id="record">Start recording</button></div><p id="notice" role="status"></p><div class="actions"><p class="hint" id="count">0 recorded samples</p><button type="button" class="danger" id="clear" disabled>Reset recorded samples</button></div><p class="result" id="prediction" role="status">Start by recording a known material, then teach it to the model.</p><div class="actions"><button class="primary" disabled="" id="teach">Teach this recording</button><button disabled="" id="guess">Guess material</button></div><div class="score-recording" id="scoreRecording"><label>Actual material<input id="actual" list="materials" maxlength="100" placeholder="What was the material?"/></label><datalist id="materials"></datalist><label><input type="checkbox" id="teachAfterGuess" style="display:inline"> Also teach this recording as the actual material</label><div class="actions"><button class="primary" disabled="" id="score">Save result + recording</button></div><p id="evaluationStatus" role="status"></p></div><details id="recordingFiles"><summary>Recording files</summary><div class="actions"><button disabled="" id="export">Export recordings CSV</button></div><p class="hint">Download a CSV for each trial below. Saved test recordings stay available after reload. Export other recordings before closing the page.</p>
+</fieldset><input aria-label="Training material name" id="label" maxlength="100" placeholder="Material name, e.g. wood"/><p id="timer" role="status">Record a 10-second trial. Keep this tab visible.</p><progress aria-label="Recording progress" id="trialProgress" max="10" value="0"></progress><div class="actions"><button class="primary" disabled="" id="record">Start recording</button></div><p id="notice" role="status"></p><button data-jump="helpOptions">Recording help</button><div class="actions"><p class="hint" id="count">0 recorded samples</p><button type="button" class="danger" id="clear" disabled>Reset recorded samples</button></div><p class="result" id="prediction" role="status">Start by recording a known material, then teach it to the model.</p><div class="actions"><button class="primary" disabled="" id="teach">Teach this recording</button><button disabled="" id="guess">Guess material</button></div><div class="score-recording" id="scoreRecording"><label>Actual material<input id="actual" list="materials" maxlength="100" placeholder="What was the material?"/></label><datalist id="materials"></datalist><label><input type="checkbox" id="teachAfterGuess" style="display:inline"> Also teach this recording as the actual material</label><div class="actions"><button class="primary" disabled="" id="score">Save result + recording</button></div><p id="evaluationStatus" role="status"></p></div><details id="recordingFiles"><summary>Recording files</summary><div class="actions"><button disabled="" id="export">Export recordings CSV</button></div><p class="hint">Download a CSV for each trial below. Saved test recordings stay available after reload. Export other recordings before closing the page.</p>
 <p class="hint" id="recordingFilesEmpty">No recordings available yet.</p>
 <ul id="recordingDownloads"></ul>
 </details></section><section><h2>Training library</h2><p id="modelInfo"></p>
@@ -89,21 +104,24 @@ dialog::backdrop { background:#0006; }
 <tbody id="trainingRows"></tbody>
 </table>
 </div>
-<p id="trainingStatus" role="status"></p>
+<p id="trainingStatus" role="status"></p><button data-jump="helpOptions">Training help</button>
 </details><p class="hint">Teach at least two materials before guessing. Aim for 3 separate training trials per material. Keep mounting, vibration input, and contact force consistent. High-speed mode needs fresh training at each selected sample rate.</p><details><summary>Model backups &amp; training settings</summary><div class="actions"><button id="backup">Save model backup</button><button id="legacyBackup">Download earlier model backup</button><label>Restore model<input accept=".json" id="restore" type="file"/></label><button class="danger" id="resetModel">Clear training examples</button></div><p class="hint">Predictions never use the material name you enter. Nearest-neighbor votes are similarity scores, not measured accuracy. Use new specimens for testing.</p></details></section></div><div class="lab-results"><section id="liveIdentification">
 <h2>Live surface identification</h2>
 <label>Live method<select id="liveMethod"><option value="knn">Weighted k-NN · training library</option><option value="forest">FFT random forest</option></select></label>
 <div id="forestControls" hidden>
  <div class="actions"><button id="fitForest" class="primary">Train Random Forest</button><button id="saveForest" disabled>Save forest</button></div>
  <p class="hint">Uses included materials with raw data from this session or saved Guess + Teach trials. Save the forest before closing.</p>
- <p id="forestStatus" role="status"></p>
+ <div class="actions" id="forestHelp" hidden><button data-action="fitForest">Train from recordings</button><button data-action="liveModel">Choose another forest</button><button id="useKnn">Use k-NN</button><button data-jump="recording">Record more</button></div>
+<p id="forestStatus" role="status"></p>
 </div>
 <p class="hint" id="liveMaterials"></p>
-<div class="actions"><label id="forestFile" hidden>Model JSON <input type="file" id="liveModel" accept=".json,application/json"></label>
+<div class="actions"><label id="forestFile" hidden>Load saved forest (optional) <input type="file" id="liveModel" accept=".json,application/json"></label>
 <label>Overlap <select id="liveOverlap"><option value="90">90%</option><option value="75">75%</option><option value="50">50%</option><option value="0">0%</option></select></label>
 <label><input id="liveEnabled" type="checkbox" style="display:inline" checked> Live predictions</label></div>
 <p id="liveTiming" class="hint"></p><p id="livePrediction" class="result">Train a forest or load a saved model.</p>
-</section><section id="liveSignal"><h2>Vertical vibration · Z axis</h2><div class="values"><span>Amplitude <b id="bump">—</b></span></div><canvas aria-label="Live surface vibration amplitude graph" id="graph"></canvas><p class="hint">Latest 500 readings. Align Z vertically and apply repeatable up-and-down vibration with the platter stopped.</p><details><summary>What does this measure?</summary><p>Z vibration amplitude is the absolute difference between Z acceleration and a slowly changing Z baseline. Keep sensor orientation fixed. Units match your sketch.</p></details></section><section id="results"><h2>Test results</h2><h3>Confusion matrix</h3><p class="hint" id="evaluationMaterials"></p><p class="hint">Rows = actual material. Columns = prediction. Each 10-second test adds one count. Correct guesses appear on the diagonal.</p><p id="accuracy">No scored tests yet.</p><div class="scroll" id="matrix"></div><p class="hint" id="matrixEmpty">Your matrix will appear after you save your first test result.</p><p id="storageStatus" role="status"></p>
+</section><section id="liveSignal"><h2>Vertical vibration · Z axis</h2><div class="values"><span>Amplitude <b id="bump">—</b></span></div><canvas aria-label="Live surface vibration amplitude graph" id="graph"></canvas><p class="hint">Latest 500 readings. Align Z vertically and apply repeatable up-and-down vibration with the platter stopped.</p><details><summary>What does this measure?</summary><p>Z vibration amplitude is the absolute difference between Z acceleration and a slowly changing Z baseline. Keep sensor orientation fixed. Units match your sketch.</p></details></section><section id="results"><h2>Test results</h2><h3>Confusion matrix</h3>
+<label>Tests to include <select id="scope"><option value="current">Current evaluation</option><option value="all">All saved tests · all models and rates</option></select></label>
+<p class="hint">Rows show actual materials. Columns show guesses. Only confirmed 10-second k-NN tests count here. Live predictions are unscored.</p><p class="hint" id="evaluationMaterials"></p><p class="hint">Rows = actual material. Columns = prediction. Each 10-second test adds one count. Correct guesses appear on the diagonal.</p><p id="accuracy">No scored tests yet.</p><div class="scroll" id="matrix"></div><p class="hint" id="matrixEmpty">Your matrix will appear after you save your first test result.</p><p id="storageStatus" role="status"></p><button data-jump="helpOptions">Storage help</button>
 <details>
 <summary>Filtered confusion matrix</summary>
 <p class="hint">Uncheck materials to hide their actual test rows. If a visible material was guessed as a hidden one, that error appears in the “Hidden predictions” column.</p>
@@ -114,18 +132,22 @@ dialog::backdrop { background:#0006; }
 </fieldset>
 <p id="filteredAccuracy" role="status"></p>
 <div class="scroll" id="filteredMatrix"></div>
-</details><details><summary>Download &amp; manage test results</summary><div class="actions"><button id="exportBundle">Download results + recordings (JSON)</button><button id="exportTests">Export test results CSV</button><button id="exportTestSamples">Export test sensor data CSV</button><button class="danger" id="clearTests">Clear this model’s test results</button></div><p class="hint">The matrix shows tests for the current model plus Guess + Teach trials at the selected sample rate. Guess + Teach trials are scored using the model before each trial was added; archived results remain in exports. Older saved results may have no attached sensor data. Results do not train the model.</p></details></section><section><h2>AI activity</h2><p id="aiStage" role="status">Ready to collect data.</p><details><summary>Live processing log</summary><p class="hint">Actual events and numerical results. The model collects data first and classifies after 10 seconds.</p><pre aria-label="AI processing log" id="aiActivity"></pre><button id="clearActivity">Clear activity log</button></details></section></div></div>
+</details><h3 id="reviewTitle">Review test recordings</h3>
+<div class="actions"><label><input type="checkbox" style="display:inline" id="onlyErrors"> Errors only</label><span id="errorCount"></span></div>
+<p class="hint">Correct the actual label only if it was entered incorrectly. This also updates linked training labels. The original guess stays unchanged. Retrain any saved forest after edits.</p>
+<div class="scroll" style="max-height:390px"><table><thead><tr><th>Trial</th><th>Actual</th><th>Guess</th><th>Result</th><th>Actions</th></tr></thead><tbody id="reviewRows"></tbody></table></div>
+<details><summary>Download &amp; manage test results</summary><div class="actions"><button id="exportBundle">Download results + recordings (JSON)</button><button id="exportTests">Export test results CSV</button><button id="exportTestSamples">Export test sensor data CSV</button><button class="danger" id="clearTests">Clear this model’s test results</button></div><p class="hint">The matrix shows tests for the current model plus Guess + Teach trials at the selected sample rate. Guess + Teach trials are scored using the model before each trial was added; archived results remain in exports. Older saved results may have no attached sensor data. Results do not train the model.</p></details></section><section><h2>AI activity</h2><p id="aiStage" role="status">Ready to collect data.</p><details><summary>Live processing log</summary><p class="hint">Actual events and numerical results. The model collects data first and classifies after 10 seconds.</p><pre aria-label="AI processing log" id="aiActivity"></pre><button id="clearActivity">Clear activity log</button></details></section></div></div>
 
 
 
 </div>
-<section aria-labelledby="advancedTab" hidden="" id="advanced" role="tabpanel" tabindex="0"><h2>Advanced tools</h2><p>Look inside your recordings and the classifier. These readings help you check the experiment before comparing materials.</p><h3>Sensor diagnostics</h3><div id="diagnostics"></div><p class="hint">Sample rate estimates use device timestamps when available, otherwise browser arrival times. USB buffering can affect arrival timing.</p><h3>Latest raw readings</h3><div class="scroll"><table><thead><tr><th>Time (s)</th><th>X</th><th>Y</th><th>Z</th><th>Vibration</th></tr></thead><tbody id="rawReadings"></tbody></table></div><h3>Last completed recording’s features</h3><p id="featureEmpty">Complete a recording to see its numerical features.</p><div class="scroll"><table><tbody id="featureValues"></tbody></table></div><details><summary>Show the running AI source code</summary><pre id="aiSource"></pre></details><div class="actions"><button id="downloadActivity">Download AI activity log</button></div><h3>Serial format &amp; connection messages</h3><p class="hint">Supported lines: x,y,z or microseconds,x,y,z. The earlier microseconds,fsr,x,y,z format also works; its FSR column is ignored. Labelled output such as X:0.1 Y:0.2 Z:1.0 is also accepted.</p><div id="log" role="log"></div><p class="hint">Training and prediction run locally in this browser. Arduino deployment is a later step.</p></section>
+<section aria-labelledby="advancedTab" hidden="" id="advanced" role="tabpanel" tabindex="0"><h2>Advanced tools</h2><p>Look inside your recordings and the classifier. These readings help you check the experiment before comparing materials.</p><h3>Sensor diagnostics</h3><div id="diagnostics"></div><p class="hint">Sample rate estimates use device timestamps when available, otherwise browser arrival times. USB buffering can affect arrival timing.</p><h3>Latest raw readings</h3><div class="scroll"><table><thead><tr><th>Time (s)</th><th>X</th><th>Y</th><th>Z</th><th>Vibration</th></tr></thead><tbody id="rawReadings"></tbody></table></div><h3>Last completed recording’s features</h3><p id="featureEmpty">Complete a recording to see its numerical features.</p><div class="scroll"><table><tbody id="featureValues"></tbody></table></div><details><summary>Show the running AI source code</summary><pre id="aiSource"></pre></details><div class="actions"><button id="downloadActivity">Download AI activity log</button></div><h3>Serial format &amp; connection messages</h3><p class="hint">Supported lines: x,y,z or microseconds,x,y,z. The earlier microseconds,fsr,x,y,z format also works; its FSR column is ignored. Labelled output such as X:0.1 Y:0.2 Z:1.0 is also accepted.</p><div id="log" role="log"></div><button data-jump="helpOptions">Troubleshooting</button><p class="hint">Training and prediction run locally in this browser. Arduino deployment is a later step.</p></section>
 </main>
 <dialog id="versionDialog" aria-labelledby="versionTitle">
  <form method="dialog" style="text-align:right"><button autofocus>Close</button></form>
- <h2 id="versionTitle">Surface Vibration Lab · v2.5.1</h2>
+ <h2 id="versionTitle">Surface Vibration Lab · v2.6.0</h2>
  <p>Released December 13, 2026 · Z-axis vibration</p>
- <ul class="release-list"><li>Corrected the release date shown in this window.</li><li>Train and save a live random forest in your browser.</li><li>Live weighted k-NN for taught materials and support for multiclass FFT forests.</li><li>Live FFT random forest predictions with adjustable overlap.</li><li>Keep Guess + Teach scores visible in the confusion matrix after training.</li><li>Optionally teach a Guess recording after confirming its actual material.</li><li>Use larger browser storage for saved test recordings.</li><li>Reset the session’s recorded samples from the recording panel.</li><li>Adjustable 100–2,000 Hz capture with the new Arduino sketch, device timing, and live rate diagnostics.</li>
+ <ul class="release-list"><li>Review individual errors, correct labels and view all saved tests.</li><li>Corrected the release date shown in this window.</li><li>Train and save a live random forest in your browser.</li><li>Live weighted k-NN for taught materials and support for multiclass FFT forests.</li><li>Live FFT random forest predictions with adjustable overlap.</li><li>Keep Guess + Teach scores visible in the confusion matrix after training.</li><li>Optionally teach a Guess recording after confirming its actual material.</li><li>Use larger browser storage for saved test recordings.</li><li>Reset the session’s recorded samples from the recording panel.</li><li>Adjustable 100–2,000 Hz capture with the new Arduino sketch, device timing, and live rate diagnostics.</li>
   <li>Graph and classifier use baseline-removed Z-axis vibration.</li>
   <li>Separate storage for Z-axis training, with earlier model backups available.</li>
   <li>Compact recording workflow styled after Material Explorer.</li>
@@ -361,24 +383,7 @@ function renderTrainingRecordings() {
   changeMaterial.textContent = 'Change material';
   changeMaterial.setAttribute('aria-label', 'Change material for recording ' + (index + 1) + ', currently ' + example.label);
   changeMaterial.onclick = () => {
-   const entered = window.prompt('Correct material for recording #' + (index + 1), example.label);
-   if (entered === null) return;
-   const material = entered.trim();
-   if (!material || material.length > 100) {
-    $('trainingStatus').textContent = 'Enter a material name between 1 and 100 characters.';
-    return;
-   }
-   if (material === example.label) return;
-
-   const previousMaterial = example.label;
-   example.label = material;
-   if (completed?.mode === 'train' && example.id === completed.id && trialTaught) {
-    completed.label = material;
-    $('prediction').textContent = 'This recording is now taught as ' + material + '.';
-   }
-   const saved = persist();
-   $('trainingStatus').textContent = 'Changed recording #' + (index + 1) + ' from ' + previousMaterial + ' to ' + material + (saved ? '.' : ' for this session. Save a model backup to keep the change.');
-   tableBody.rows[learned.length - 1 - index].querySelector('button').focus();
+   if (correctLabel(example.id, example.label)) $('trainingStatus').textContent = 'Changed material to ' + example.label + '. Retrain any forest to include this change.';
   };
   action.append(changeMaterial, ' ', remove);
   row.appendChild(action);
@@ -552,6 +557,63 @@ function renderMatrixFilters(results) {
  };
  renderFilteredEvaluation(results);
 }
+function jumpTo(id) {
+ selectView(id === 'advanced' ? $('advancedTab') : $('dashboardTab'));
+ const target = $(id);
+ if (target.tagName === 'DETAILS') target.open = true;
+ target.scrollIntoView({block:'start'});
+}
+document.querySelectorAll('[data-jump]').forEach(button => button.onclick = () => jumpTo(button.dataset.jump));
+document.querySelectorAll('[data-action]').forEach(button => button.onclick = () => $(button.dataset.action).click());
+$('reviewErrors').onclick = () => {
+ $('scope').value = 'all';
+ $('onlyErrors').checked = true;
+ renderEvaluation();
+ jumpTo('reviewTitle');
+};
+$('scope').onchange = $('onlyErrors').onchange = renderEvaluation;
+function correctLabel(id, previous) {
+ const value = prompt('Actual material for ' + id, previous);
+ if (value === null) return false;
+ const label = value.trim();
+ if (!label || label.length > 100) {alert('Use 1–100 characters for the label.'); return false;}
+ if (label === previous) return false;
+ const test = testResults.find(t => t.id === id);
+ const example = learned.find(e => e.id === id);
+ if (test && example && !confirm('Update both the saved test and its training label?')) return false;
+ if (test) test.actual = label;
+ if (example) example.label = label;
+ if (completed?.id === id) completed.label = label;
+ for (const r of rows) if (r.trial === id) r.label = label;
+ if (example) persist();
+ if (test) saveTests();
+ renderRecordingDownloads();
+ return true;
+}
+function renderReviews(results) {
+ const errors = results.filter(t => t.actual !== t.predicted);
+ $('errorCount').textContent = errors.length + ' errors in ' + results.length + ' tests';
+ const body = $('reviewRows');
+ body.replaceChildren();
+ for (const t of [...($('onlyErrors').checked ? errors : results)].reverse()) {
+  const row = body.insertRow();
+  for (const value of [t.id, t.actual, t.predicted, t.actual === t.predicted ? 'Correct' : 'Error']) row.insertCell().textContent = value;
+  const actions = row.insertCell();
+  function button(text, fn) {
+   const b = document.createElement('button');
+   b.textContent = text;
+   b.onclick = fn;
+   actions.append(b);
+  }
+  button('Change material', () => correctLabel(t.id, t.actual));
+  if (t.sensorData?.length) button('CSV', () => downloadTestFile(recordingCSV({id:t.id,mode:'guess',material:t.actual,predicted:t.predicted,predictionTime:t.time,samples:t.sensorData}), 'text/csv', 'recording-'+t.id+'.csv'));
+  button('Remove test', () => {
+   if (!confirm('Delete this test and its saved readings? This changes the matrix. Any training example stays.')) return;
+   testResults = testResults.filter(item => item !== t);
+   saveTests();
+  });
+ }
+}
 function renderEvaluation(){
  const candidates = guessExamples();
  const signature = modelSignature(candidates);
@@ -561,11 +623,13 @@ function renderEvaluation(){
   : 'Include trained materials to view their evaluation.';
  const currentResults = testResults.filter(test => test.model === signature);
  const taughtIds = new Set(learned.map(example => example.id));
- const results = testResults.filter(test => test.model === signature ||
+ const results = $('scope').value === "all" ? testResults : testResults.filter(test => test.model === signature ||
   ((sensorRate === null || test.sampleRate === sensorRate) &&
    (test.usedForTraining || taughtIds.has(test.id))));
  const data = matrixData(results);
- if (results.length > currentResults.length) {
+ renderReviews(results);
+ if ($('scope').value === 'all') $('evaluationMaterials').textContent = 'Combined history across models and rates. This accuracy covers multiple evaluations.';
+ else if (results.length > currentResults.length) {
   $('evaluationMaterials').textContent += ' · Includes Guess + Teach trials scored before their examples were added.';
  }
  $('accuracy').textContent=data.total?accuracyText(data):'No scored tests for this model yet.';
@@ -683,6 +747,10 @@ function renderRecordingDownloads() {
    downloadTestFile(recordingCSV(entry), 'text/csv', 'recording-' + filename + '.csv');
   };
   item.append(button, ' ' + material + ' · ' + kind + ' · ' + entry.id + ' · ' + entry.samples.length + ' readings');
+  const edit = document.createElement('button');
+  edit.textContent = 'Change material';
+  edit.onclick = () => correctLabel(entry.id, entry.material || '');
+  item.append(' ', edit);
   return item;
  });
  $('recordingDownloads').replaceChildren(...items);
@@ -930,10 +998,13 @@ function forestRecords() {
  }
  return {records, rate};
 }
+$('useKnn').onclick = () => { $('liveMethod').value = 'knn'; resetLive(); };
 $('fitForest').onclick = () => {
+ $('forestHelp').hidden = true;
  const {records, rate} = forestRecords();
  const status = $('forestStatus');
  if (new Set(records.map(record => record.label)).size < 2) {
+  $('forestHelp').hidden = false;
   status.textContent = 'Teach at least two materials at this rate in this session. Saved Guess + Teach trials with raw data also work.';
   return;
  }
@@ -951,6 +1022,7 @@ $('fitForest').onclick = () => {
  function finish(message) {
   worker.terminate();
   $('fitForest').disabled = $('liveModel').disabled = false;
+  $('forestHelp').hidden = !message.includes('failed');
   status.textContent = message;
  }
  worker.onerror = () => finish('Training failed. Try fewer recordings.');
@@ -960,6 +1032,7 @@ $('fitForest').onclick = () => {
    return;
   }
   if (!validLiveModel(data.model)) return finish('Model validation failed.');
+  $('forestHelp').hidden = true;
   liveModel = data.model;
   $('liveModel').value = '';
   resetLive();
@@ -1025,19 +1098,21 @@ $('liveModel').onchange = async event => {
  const input = event.currentTarget;
  const file = input.files[0];
  if (!file) return;
- liveModel = null;
- resetLive();
  try {
   if (file.size > 25 * 1024 * 1024) throw Error('The model file exceeds 25 MB.');
   const model = JSON.parse(await file.text());
   if (input.files[0] !== file) return;
-  if (!validLiveModel(model)) throw Error('Select a saved FFT random forest JSON file.');
+  if (!validLiveModel(model)) throw Error('This JSON is not a saved forest. Choose a file from Save forest or train from recordings.');
+  $('forestHelp').hidden = true;
+  $('forestStatus').textContent = 'Loaded saved forest.';
   liveModel = model;
   resetLive();
  } catch (error) {
   if (input.files[0] !== file) return;
   resetLive();
-  $('livePrediction').textContent = error.message;
+  input.value = '';
+  $('forestHelp').hidden = false;
+  $('forestStatus').textContent = (error instanceof SyntaxError ? 'Unreadable JSON. Choose a file created with Save forest.' : error.message) + (liveModel ? ' Previous forest retained.' : '');
  }
 };
 $('liveMethod').onchange = resetLive;
