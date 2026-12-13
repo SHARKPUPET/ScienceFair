@@ -59,7 +59,7 @@ dialog { width:min(600px,92vw); max-height:85vh; overflow:auto; background:var(-
 dialog::backdrop { background:#0006; }
 .release-list { padding-left:20px; line-height:1.6; }
 </style></head><body>
-<header><div><div class="app-identity"><h1>Surface Vibration Lab</h1><button type="button" id="versionButton" class="version-link" aria-haspopup="dialog">v2.4.0 · Z-axis</button></div><p class="release-date">Updated December 13, 2026</p><p>Record, teach, and identify materials.</p></div><a href="https://sharkpupet.github.io/material-explorer/" rel="noopener" target="_blank">Material Explorer ↗</a></header>
+<header><div><div class="app-identity"><h1>Surface Vibration Lab</h1><button type="button" id="versionButton" class="version-link" aria-haspopup="dialog">v2.5.0 · Z-axis</button></div><p class="release-date">Updated December 13, 2026</p><p>Record, teach, and identify materials.</p></div><a href="https://sharkpupet.github.io/material-explorer/" rel="noopener" target="_blank">Material Explorer ↗</a></header>
 <div aria-label="Lab views" class="view-tabs" role="tablist">
 <button aria-controls="dashboard" aria-selected="true" id="dashboardTab" role="tab" type="button">Dashboard</button>
 <button aria-controls="advanced" aria-selected="false" id="advancedTab" role="tab" tabindex="-1" type="button">Advanced</button>
@@ -92,12 +92,17 @@ dialog::backdrop { background:#0006; }
 <p id="trainingStatus" role="status"></p>
 </details><p class="hint">Teach at least two materials before guessing. Aim for 3 separate training trials per material. Keep mounting, vibration input, and contact force consistent. High-speed mode needs fresh training at each selected sample rate.</p><details><summary>Model backups &amp; training settings</summary><div class="actions"><button id="backup">Save model backup</button><button id="legacyBackup">Download earlier model backup</button><label>Restore model<input accept=".json" id="restore" type="file"/></label><button class="danger" id="resetModel">Clear training examples</button></div><p class="hint">Predictions never use the material name you enter. Nearest-neighbor votes are similarity scores, not measured accuracy. Use new specimens for testing.</p></details></section></div><div class="lab-results"><section id="liveIdentification">
 <h2>Live surface identification</h2>
-<label>Live method<select id="liveMethod"><option value="knn">Weighted k-NN · training library</option><option value="forest">FFT random forest · Python model</option></select></label>
+<label>Live method<select id="liveMethod"><option value="knn">Weighted k-NN · training library</option><option value="forest">FFT random forest</option></select></label>
+<div id="forestControls" hidden>
+ <div class="actions"><button id="fitForest" class="primary">Train Random Forest</button><button id="saveForest" disabled>Save forest</button></div>
+ <p class="hint">Uses included materials with raw data from this session or saved Guess + Teach trials. Save the forest before closing.</p>
+ <p id="forestStatus" role="status"></p>
+</div>
 <p class="hint" id="liveMaterials"></p>
 <div class="actions"><label id="forestFile" hidden>Model JSON <input type="file" id="liveModel" accept=".json,application/json"></label>
 <label>Overlap <select id="liveOverlap"><option value="90">90%</option><option value="75">75%</option><option value="50">50%</option><option value="0">0%</option></select></label>
 <label><input id="liveEnabled" type="checkbox" style="display:inline" checked> Live predictions</label></div>
-<p id="liveTiming" class="hint"></p><p id="livePrediction" class="result">Load a model JSON exported by the Python script.</p>
+<p id="liveTiming" class="hint"></p><p id="livePrediction" class="result">Train a forest or load a saved model.</p>
 </section><section id="liveSignal"><h2>Vertical vibration · Z axis</h2><div class="values"><span>Amplitude <b id="bump">—</b></span></div><canvas aria-label="Live surface vibration amplitude graph" id="graph"></canvas><p class="hint">Latest 500 readings. Align Z vertically and apply repeatable up-and-down vibration with the platter stopped.</p><details><summary>What does this measure?</summary><p>Z vibration amplitude is the absolute difference between Z acceleration and a slowly changing Z baseline. Keep sensor orientation fixed. Units match your sketch.</p></details></section><section id="results"><h2>Test results</h2><h3>Confusion matrix</h3><p class="hint" id="evaluationMaterials"></p><p class="hint">Rows = actual material. Columns = prediction. Each 10-second test adds one count. Correct guesses appear on the diagonal.</p><p id="accuracy">No scored tests yet.</p><div class="scroll" id="matrix"></div><p class="hint" id="matrixEmpty">Your matrix will appear after you save your first test result.</p><p id="storageStatus" role="status"></p>
 <details>
 <summary>Filtered confusion matrix</summary>
@@ -118,9 +123,9 @@ dialog::backdrop { background:#0006; }
 </main>
 <dialog id="versionDialog" aria-labelledby="versionTitle">
  <form method="dialog" style="text-align:right"><button autofocus>Close</button></form>
- <h2 id="versionTitle">Surface Vibration Lab · v2.4.0</h2>
+ <h2 id="versionTitle">Surface Vibration Lab · v2.5.0</h2>
  <p>Released December 6, 2026 · Z-axis vibration</p>
- <ul class="release-list"><li>Live weighted k-NN for taught materials and support for multiclass FFT forests.</li><li>Live FFT random forest predictions with adjustable overlap.</li><li>Keep Guess + Teach scores visible in the confusion matrix after training.</li><li>Optionally teach a Guess recording after confirming its actual material.</li><li>Use larger browser storage for saved test recordings.</li><li>Reset the session’s recorded samples from the recording panel.</li><li>Adjustable 100–2,000 Hz capture with the new Arduino sketch, device timing, and live rate diagnostics.</li>
+ <ul class="release-list"><li>Train and save a live random forest in your browser.</li><li>Live weighted k-NN for taught materials and support for multiclass FFT forests.</li><li>Live FFT random forest predictions with adjustable overlap.</li><li>Keep Guess + Teach scores visible in the confusion matrix after training.</li><li>Optionally teach a Guess recording after confirming its actual material.</li><li>Use larger browser storage for saved test recordings.</li><li>Reset the session’s recorded samples from the recording panel.</li><li>Adjustable 100–2,000 Hz capture with the new Arduino sketch, device timing, and live rate diagnostics.</li>
   <li>Graph and classifier use baseline-removed Z-axis vibration.</li>
   <li>Separate storage for Z-axis training, with earlier model backups available.</li>
   <li>Compact recording workflow styled after Material Explorer.</li>
@@ -341,6 +346,7 @@ function renderTrainingRecordings() {
   remove.setAttribute('aria-label', 'Remove recording ' + (index + 1) + ' for ' + example.label);
   remove.onclick = () => {
    if (!confirm('Remove training recording #' + (index + 1) + ' for ' + example.label + '?')) return;
+   forestSignals.delete(example.id);
    learned.splice(index, 1);
    if (completed?.mode === 'train' && example.id === completed.id && trialTaught) {
     $('prediction').textContent = 'This recording was removed from training. Record a new example when ready.';
@@ -399,7 +405,7 @@ $('guess').onclick=()=>{if(!completed||recording)return;$('prediction').textCont
 $('teach').onclick=()=>{
  if(!completed||trialTaught||completed.mode!=='train'||recording)return;const name=completed.label;if(!name){log('Enter the actual material name, then click Teach.');return;}
  if(learned.length>=2000){log('Model limit reached. Save a backup before clearing examples.');return;}
- const {sensorData,...example}=completed;learned.push({...example,label:name});aiEvent('Training example saved',{material:name,examples:learned.length});trialTaught=true;$('teach').disabled=true;persist();log('Taught one recording as '+name+'. Test on a fresh recording next.');
+ keepTrainingSignal(completed);const {sensorData,...example}=completed;learned.push({...example,label:name});aiEvent('Training example saved',{material:name,examples:learned.length});trialTaught=true;$('teach').disabled=true;persist();log('Taught one recording as '+name+'. Test on a fresh recording next.');
 };
 $('backup').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({version:3,signalMode:'z-highspeed-8bit',examples:learned},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='surface-vibration-model.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);};
 $('legacyBackup').onclick = () => {
@@ -410,7 +416,7 @@ $('legacyBackup').onclick = () => {
  } catch { log('Earlier browser data could not be read.'); }
 };
 $('restore').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>5000000)throw Error('Backup is too large.');const m=JSON.parse(await file.text());if(!validModel(m))throw Error('This mode requires a v3 high-speed Z-axis backup. Record fresh training at the selected rate.');if(learned.length&&!confirm('Replace current training examples with this backup?'))return;learned=m.examples;persist();$('prediction').textContent='Model restored. Record a fresh test trial.';}catch(error){log(error.message);}finally{e.target.value='';}};
-$('resetModel').onclick=()=>{if(confirm('Delete all training examples? Save a backup first.')){learned=[];persist();$('prediction').textContent='Training examples cleared.';}};
+$('resetModel').onclick=()=>{if(confirm('Delete all training examples? Save a backup first.')){forestSignals.clear();learned=[];persist();$('prediction').textContent='Training examples cleared.';}};
 
 function guessExamples() {
  return learned.filter(example => !excludedGuessMaterials.has(example.label) && example.sampleRate === sensorRate);
@@ -843,6 +849,128 @@ function validLiveModel(model) {
      node.length === 4 && Number.isInteger(node[0]) && node[0] >= 0 && node[0] < 10 &&
      node.slice(2).every(child => Number.isInteger(child) && child > i && child < tree.length))));
 }
+// Run feature extraction and tree fitting off the serial reader's thread.
+function fitBrowserForest(records, sampleRate) {
+ const classes = [...new Set(records.map(record => record.label))].sort();
+ const windows = [];
+ for (const record of records) {
+  const category = classes.indexOf(record.label);
+  for (let start = 0; start + LIVE_WINDOW <= record.signal.length; start += 50) {
+   const signal = record.signal.subarray(start, start + LIVE_WINDOW);
+   windows.push({category, values: Float32Array.from(liveFeatures(signal))});
+  }
+ }
+ const counts = classes.map((_, i) => windows.filter(row => row.category === i).length);
+ let seed = 42;
+ function random() {
+  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+  return seed / 4294967296;
+ }
+ function purity(weights, total) {
+  return weights.reduce((sum, w) => sum + w * w, 0) / total;
+ }
+ function grow(tree, rows, depth) {
+  const index = tree.length;
+  const weights = classes.map(() => 0);
+  for (const row of rows) weights[row.category] += 1 / counts[row.category];
+  const total = weights.reduce((a, b) => a + b, 0);
+  tree.push([-1, ...weights.map(w => w / total)]);
+  if (depth >= 20 || weights.filter(w => w > 0).length === 1) return index;
+  let best = null;
+  const available = Array.from({length: 10}, (_, i) => i);
+  while (available.length && (available.length > 7 || !best)) {
+   const [feature] = available.splice(Math.floor(random() * available.length), 1);
+   rows.sort((a, b) => a.values[feature] - b.values[feature]);
+   const left = classes.map(() => 0), right = weights.slice();
+   let mass = 0;
+   for (let i = 0; i < rows.length - 1; i++) {
+    const {category, values} = rows[i];
+    const weight = 1 / counts[category];
+    left[category] += weight;
+    right[category] -= weight;
+    mass += weight;
+    const next = rows[i + 1].values[feature];
+    if (values[feature] === next) continue;
+    const score = purity(left, mass) + purity(right, total - mass);
+    if (!best || score > best.score) best = {score, feature, threshold: (values[feature] + next) / 2};
+   }
+  }
+  if (!best) return index;
+  const left = [], right = [];
+  for (const row of rows) (row.values[best.feature] <= best.threshold ? left : right).push(row);
+  tree[index] = [best.feature, best.threshold, grow(tree, left, depth + 1), grow(tree, right, depth + 1)];
+  return index;
+ }
+ const trees = [];
+ for (let i = 0; i < 200; i++) {
+  const tree = [];
+  grow(tree, windows.map(() => windows[Math.floor(random() * windows.length)]), 0);
+  trees.push(tree);
+  if (i % 10 === 9) postMessage({progress: i + 1});
+ }
+ return {format: 'svl-fft-rf-v2', sample_rate: sampleRate, classes, trees};
+}
+
+const forestSignals = new Map();
+function keepTrainingSignal(record) {
+ if (record.sensorData?.length) {
+  forestSignals.set(record.id, Float64Array.from(record.sensorData, sample => sample.bump));
+ }
+}
+function forestRecords() {
+ const saved = new Map(testResults.map(test => [test.id, test]));
+ const rate = sensorRate ?? Number($('sampleRate').value);
+ const records = [];
+ for (const example of learned) {
+  if (example.sampleRate !== rate || excludedGuessMaterials.has(example.label)) continue;
+  const test = saved.get(example.id);
+  const signal = forestSignals.get(example.id) ??
+   (test?.sensorData?.length ? Float64Array.from(test.sensorData, sample => sample.bump) : null);
+  if (signal?.length >= LIVE_WINDOW) records.push({label: example.label, signal});
+ }
+ return {records, rate};
+}
+$('fitForest').onclick = () => {
+ const {records, rate} = forestRecords();
+ const status = $('forestStatus');
+ if (new Set(records.map(record => record.label)).size < 2) {
+  status.textContent = 'Teach at least two materials at this rate in this session. Saved Guess + Teach trials with raw data also work.';
+  return;
+ }
+ const source = [
+  'const LIVE_WINDOW = 500; let liveBasis;',
+  'const liveHann = Float64Array.from({length:500}, (_,i) => .5-.5*Math.cos(2*Math.PI*i/499));',
+  liveFeatures.toString(), fitBrowserForest.toString(),
+  'onmessage = event => postMessage({model:fitBrowserForest(event.data.records,event.data.rate)});'
+ ].join('\n');
+ const url = URL.createObjectURL(new Blob([source], {type:'text/javascript'}));
+ const worker = new Worker(url);
+ URL.revokeObjectURL(url);
+ $('fitForest').disabled = $('liveModel').disabled = true;
+ status.textContent = 'Analyzing ' + records.length + ' recordings…';
+ function finish(message) {
+  worker.terminate();
+  $('fitForest').disabled = $('liveModel').disabled = false;
+  status.textContent = message;
+ }
+ worker.onerror = () => finish('Training failed. Try fewer recordings.');
+ worker.onmessage = ({data}) => {
+  if (data.progress) {
+   status.textContent = 'Training · ' + data.progress + ' / 200 trees';
+   return;
+  }
+  if (!validLiveModel(data.model)) return finish('Model validation failed.');
+  liveModel = data.model;
+  $('liveModel').value = '';
+  resetLive();
+  finish('Trained on ' + records.length + ' recordings at ' + rate + ' Hz. Save the model to use it again.');
+ };
+ worker.postMessage({records, rate});
+};
+$('saveForest').onclick = () => {
+ if (liveModel) downloadTestFile(JSON.stringify(liveModel), 'application/json', 'live_model.json');
+};
+
 function liveStride() {
  return Math.round(LIVE_WINDOW * (100 - Number($('liveOverlap').value)) / 100);
 }
@@ -852,10 +980,12 @@ const quietLive = () => {};
 function resetLive() {
  const forest = $('liveMethod').value === 'forest';
  $('forestFile').hidden = !forest;
+ $('forestControls').hidden = !forest;
+ $('saveForest').disabled = !liveModel;
  liveExamples = guessExamples();
  const labels = forest ? liveModel?.classes ?? [] : [...new Set(liveExamples.map(e => e.label))];
  $('liveMaterials').textContent = labels.length ? 'Candidates · ' + labels.join(', ') :
-  forest ? 'Choose an exported model.' : 'Teach materials at the connected sample rate to start.';
+  forest ? 'Train here or load a saved forest.' : 'Teach materials at the connected sample rate to start.';
  liveReady = !!sensorRate && labels.length >= 2 && (!forest || sensorRate === liveModel?.sample_rate);
  liveCount = liveCursor = liveSince = 0;
  liveTime = null;
@@ -863,7 +993,7 @@ function resetLive() {
  $('liveTiming').textContent = sensorRate
   ? `500 samples (${(500 / sensorRate).toFixed(2)} s) · update every ${stride} samples (${(stride / sensorRate).toFixed(3)} s)`
   : `500 samples · update every ${stride} samples. Connect the sensor to see timing.`;
- $('livePrediction').textContent = forest && !liveModel ? 'Load a model JSON exported by the Python script.'
+ $('livePrediction').textContent = forest && !liveModel ? 'Train a forest or load a saved model.'
   : !$('liveEnabled').checked ? 'Live prediction paused.'
   : !sensorRate ? 'Connect the Arduino.'
   : labels.length < 2 ? 'Include at least two taught materials at this rate.'
@@ -901,7 +1031,7 @@ $('liveModel').onchange = async event => {
   if (file.size > 25 * 1024 * 1024) throw Error('The model file exceeds 25 MB.');
   const model = JSON.parse(await file.text());
   if (input.files[0] !== file) return;
-  if (!validLiveModel(model)) throw Error('Select a random forest model JSON exported by fft_binary_rf.py.');
+  if (!validLiveModel(model)) throw Error('Select a saved FFT random forest JSON file.');
   liveModel = model;
   resetLive();
  } catch (error) {
