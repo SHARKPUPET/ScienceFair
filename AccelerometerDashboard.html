@@ -59,7 +59,7 @@ dialog { width:min(600px,92vw); max-height:85vh; overflow:auto; background:var(-
 dialog::backdrop { background:#0006; }
 .release-list { padding-left:20px; line-height:1.6; }
 </style></head><body>
-<header><div><div class="app-identity"><h1>Surface Vibration Lab</h1><button type="button" id="versionButton" class="version-link" aria-haspopup="dialog">v2.6.0 · Z-axis</button></div><p class="release-date">Updated December 13, 2026</p><p>Record, teach, and identify materials.</p></div><a href="https://sharkpupet.github.io/material-explorer/" rel="noopener" target="_blank">Material Explorer ↗</a></header>
+<header><div><div class="app-identity"><h1>Surface Vibration Lab</h1><button type="button" id="versionButton" class="version-link" aria-haspopup="dialog">v2.7.0 · Z-axis</button></div><p class="release-date">Updated December 13, 2026</p><p>Record, teach, and identify materials.</p></div><a href="https://sharkpupet.github.io/material-explorer/" rel="noopener" target="_blank">Material Explorer ↗</a></header>
 <div aria-label="Lab views" class="view-tabs" role="tablist">
 <button aria-controls="dashboard" aria-selected="true" id="dashboardTab" role="tab" type="button">Dashboard</button>
 <button aria-controls="advanced" aria-selected="false" id="advancedTab" role="tab" tabindex="-1" type="button">Advanced</button>
@@ -105,7 +105,11 @@ dialog::backdrop { background:#0006; }
 </table>
 </div>
 <p id="trainingStatus" role="status"></p><button data-jump="helpOptions">Training help</button>
-</details><p class="hint">Teach at least two materials before guessing. Aim for 3 separate training trials per material. Keep mounting, vibration input, and contact force consistent. High-speed mode needs fresh training at each selected sample rate.</p><details><summary>Model backups &amp; training settings</summary><div class="actions"><button id="backup">Save model backup</button><button id="legacyBackup">Download earlier model backup</button><label>Restore model<input accept=".json" id="restore" type="file"/></label><button class="danger" id="resetModel">Clear training examples</button></div><p class="hint">Predictions never use the material name you enter. Nearest-neighbor votes are similarity scores, not measured accuracy. Use new specimens for testing.</p></details></section></div><div class="lab-results"><section id="liveIdentification">
+</details><p class="hint">Teach at least two materials before guessing. Aim for 3 separate training trials per material. Keep mounting, vibration input, and contact force consistent. High-speed mode needs fresh training at each selected sample rate.</p><details><summary>Model backups &amp; training settings</summary><div class="actions"><button id="backup">Save model backup</button><button id="legacyBackup">Download earlier model backup</button><label>Restore model<input accept=".json" id="restore" type="file"/></label><button class="danger" id="resetModel">Clear training examples</button></div><p class="hint">Predictions never use the material name you enter. Nearest-neighbor votes are similarity scores, not measured accuracy. Use new specimens for testing.</p></details></section></div><div class="lab-results"><section id="noise"><h2>Noise removal</h2>
+<label><input type="checkbox" id="denoise" checked style="display:inline"> Automatically remove isolated spikes</label>
+<p class="hint">The graph compares the original amplitude in light gray with the filtered signal in black. Short real impacts can also look like spikes. Raw CSV readings stay unchanged.</p>
+<p id="noiseCount">Waiting for readings.</p><p id="noiseMode" class="hint"></p>
+</section><section id="liveIdentification">
 <h2>Live surface identification</h2>
 <label>Live method<select id="liveMethod"><option value="knn">Weighted k-NN · training library</option><option value="forest">FFT random forest</option></select></label>
 <div id="forestControls" hidden>
@@ -145,9 +149,9 @@ dialog::backdrop { background:#0006; }
 </main>
 <dialog id="versionDialog" aria-labelledby="versionTitle">
  <form method="dialog" style="text-align:right"><button autofocus>Close</button></form>
- <h2 id="versionTitle">Surface Vibration Lab · v2.6.0</h2>
+ <h2 id="versionTitle">Surface Vibration Lab · v2.7.0</h2>
  <p>Released December 13, 2026 · Z-axis vibration</p>
- <ul class="release-list"><li>Review individual errors, correct labels and view all saved tests.</li><li>Corrected the release date shown in this window.</li><li>Train and save a live random forest in your browser.</li><li>Live weighted k-NN for taught materials and support for multiclass FFT forests.</li><li>Live FFT random forest predictions with adjustable overlap.</li><li>Keep Guess + Teach scores visible in the confusion matrix after training.</li><li>Optionally teach a Guess recording after confirming its actual material.</li><li>Use larger browser storage for saved test recordings.</li><li>Reset the session’s recorded samples from the recording panel.</li><li>Adjustable 100–2,000 Hz capture with the new Arduino sketch, device timing, and live rate diagnostics.</li>
+ <ul class="release-list"><li>Automatic spike removal with raw signal comparison.</li><li>Review individual errors, correct labels and view all saved tests.</li><li>Corrected the release date shown in this window.</li><li>Train and save a live random forest in your browser.</li><li>Live weighted k-NN for taught materials and support for multiclass FFT forests.</li><li>Live FFT random forest predictions with adjustable overlap.</li><li>Keep Guess + Teach scores visible in the confusion matrix after training.</li><li>Optionally teach a Guess recording after confirming its actual material.</li><li>Use larger browser storage for saved test recordings.</li><li>Reset the session’s recorded samples from the recording panel.</li><li>Adjustable 100–2,000 Hz capture with the new Arduino sketch, device timing, and live rate diagnostics.</li>
   <li>Graph and classifier use baseline-removed Z-axis vibration.</li>
   <li>Separate storage for Z-axis training, with earlier model backups available.</li>
   <li>Compact recording workflow styled after Material Explorer.</li>
@@ -232,7 +236,7 @@ const TEST_KEY='surface-vibration-tests-v1';
 const MODEL_KEY='surface-vibration-model-z-highspeed-v3';
 let port,reader,task,closing=false,connecting=false,recording=false,rows=[],points=[],lastData=0,trial='',label='',start=performance.now();
 function log(s){$('notice').textContent=s;$('log').textContent=($('log').textContent+'\n'+s).split('\n').slice(-12).join('\n');}
-function ui(){updateRateControls();$('trialProgress').value=recording?Math.min(10,(performance.now()-recordingStart)/1000):completed?10:0;evaluationControls();const guessing=$('mode').value==='guess';$('mode').disabled=recording;$('scoreRecording').hidden=!guessing;$('guessOptions').hidden=!guessing;$('guessOptions').disabled=recording;$('label').hidden=guessing;$('modeHint').textContent=guessing?'Record for 10 seconds, then confirm the actual material below.':'Name the material, record for 10 seconds, then teach this recording.';$('teach').hidden=guessing;$('guess').disabled=recording||!completed;$('connect').disabled=!!port||connecting||closing;$('disconnect').disabled=!port||closing;$('baud').disabled=!!port||connecting;$('record').disabled=!port||closing;$('record').textContent=recording?'Cancel trial':guessing?'Record & guess · 10 seconds':'Record training example · 10 seconds';$('label').disabled=recording;$('export').disabled=!rows.length;$('clear').disabled=recording||!rows.length;$('count').textContent=(recording?'Recording · ':'')+rows.length+' recorded samples';}
+function ui(){$('denoise').disabled=recording;updateRateControls();$('trialProgress').value=recording?Math.min(10,(performance.now()-recordingStart)/1000):completed?10:0;evaluationControls();const guessing=$('mode').value==='guess';$('mode').disabled=recording;$('scoreRecording').hidden=!guessing;$('guessOptions').hidden=!guessing;$('guessOptions').disabled=recording;$('label').hidden=guessing;$('modeHint').textContent=guessing?'Record for 10 seconds, then confirm the actual material below.':'Name the material, record for 10 seconds, then teach this recording.';$('teach').hidden=guessing;$('guess').disabled=recording||!completed;$('connect').disabled=!!port||connecting||closing;$('disconnect').disabled=!port||closing;$('baud').disabled=!!port||connecting;$('record').disabled=!port||closing;$('record').textContent=recording?'Cancel trial':guessing?'Record & guess · 10 seconds':'Record training example · 10 seconds';$('label').disabled=recording;$('export').disabled=!rows.length;$('clear').disabled=recording||!rows.length;$('count').textContent=(recording?'Recording · ':'')+rows.length+' recorded samples';}
 function parse(line){
  const nums='([+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?)';
  const matches=['x','y','z'].map(k=>line.match(new RegExp('\\b'+k+'\\s*[:=]\\s*'+nums,'i')));
@@ -276,7 +280,7 @@ $('record').onclick=()=>{
   return;
  }
  trialGuessExamples = trialMode === 'guess'
-  ? candidates.map(({id, label, features}) => ({id, label, features: [...features]}))
+  ? candidates.map(({id, label, features, cleanFeatures}) => ({id, label, cleanFeatures, features: [...features]}))
   : null;
  $('notice').textContent='';trial=new Date().toISOString();trialRows=[];completed=null;trialTaught=false;$('actual').value='';$('teach').disabled=true;
  recordingStart=performance.now();lastAIProgress=recordingStart;recording=true;aiEvent('Collecting 10 seconds of sensor data',{mode:trialMode,trainingExamples:learned.length});$('prediction').textContent=trialMode==='guess'?'Recording… prediction will appear after 10 seconds.':'Recording training example for '+label+'…';ui();
@@ -299,12 +303,30 @@ $('clear').onclick = () => {
  ui();
  renderRecordingDownloads();
 };
-setInterval(()=>{if(port&&lastData&&Date.now()-lastData>2000)$('status').textContent='Connected · no recent readings';if($('dashboard').hidden)return;const canvas=$('graph'),w=canvas.clientWidth,h=280,r=devicePixelRatio||1;if(canvas.width!==Math.round(w*r)||canvas.height!==h*r){canvas.width=Math.round(w*r);canvas.height=h*r;}const c=canvas.getContext('2d');c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,w,h);let lo=0,hi=0.05;for(const p of points)hi=Math.max(hi,p.bump);hi*=1.1;c.font='12px system-ui';for(let i=0;i<=4;i++){const y=15+i*55;c.strokeStyle='#c6c6c6';c.beginPath();c.moveTo(60,y);c.lineTo(w-10,y);c.stroke();c.fillStyle='#505050';c.fillText((hi-i*(hi-lo)/4).toFixed(2),0,y+4);}if(points.length<2)return;const t0=points[0].t,span=Math.max(.001,points.at(-1).t-t0);['bump'].forEach((k,index)=>{c.strokeStyle=['#424242','#424242','#666666'][index];c.beginPath();points.forEach((p,i)=>{const x=60+(p.t-t0)/span*(w-70),y=15+(hi-p[k])/(hi-lo)*220;i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();});c.fillText('0 s',60,265);c.fillText(span.toFixed(1)+' s',w-65,265);},100);
+setInterval(()=>{if(port&&lastData&&Date.now()-lastData>2000)$('status').textContent='Connected · no recent readings';if($('dashboard').hidden)return;const canvas=$('graph'),w=canvas.clientWidth,h=280,r=devicePixelRatio||1;if(canvas.width!==Math.round(w*r)||canvas.height!==h*r){canvas.width=Math.round(w*r);canvas.height=h*r;}const c=canvas.getContext('2d');c.setTransform(r,0,0,r,0,0);c.clearRect(0,0,w,h);let lo=0,hi=0.05;for(const p of points)hi=Math.max(hi,p.bump);hi*=1.1;c.font='12px system-ui';for(let i=0;i<=4;i++){const y=15+i*55;c.strokeStyle='#c6c6c6';c.beginPath();c.moveTo(60,y);c.lineTo(w-10,y);c.stroke();c.fillStyle='#505050';c.fillText((hi-i*(hi-lo)/4).toFixed(2),0,y+4);}if(points.length<2)return;const t0=points[0].t,span=Math.max(.001,points.at(-1).t-t0);const raw=points.map(p=>p.bump), clean=$('denoise').checked ? removeSpikes(raw) : raw;
+$('noiseCount').textContent=clean===raw ? 'Showing original amplitude.' : 'Isolated spikes filtered: '+clean.reduce((n,v,i)=>n+(v!==raw[i]),0)+' · '+raw.length+' readings.';
+(clean===raw?[raw]:[raw,clean]).forEach(line=>{c.strokeStyle=line===clean?'#222':'#aaa';c.beginPath();points.forEach((p,i)=>{const x=60+(p.t-t0)/span*(w-70),y=15+(hi-line[i])/(hi-lo)*220;i?c.lineTo(x,y):c.moveTo(x,y);});c.stroke();});c.fillText('0 s',60,265);c.fillText(span.toFixed(1)+' s',w-65,265);},100);
 
 function cancelTrial(message){aiEvent('Recording canceled',message);recording=false;completed=null;$('teach').disabled=true;$('timer').textContent=message;log(message);ui();renderRecordingDownloads();}
-function features(samples, report = aiEvent){
+// Compare each candidate with the eight surrounding amplitudes, excluding itself.
+// Require a large robust deviation AND a return to background on both sides.
+function removeSpikes(a) {
+ const out = a.slice();
+ for (let i=4; i<a.length-4; i++) {
+  const side = Math.max(a[i-1],a[i+1]);
+  if (a[i] <= side + 0.064) continue;
+  const near = [a[i-4],a[i-3],a[i-2],a[i-1],a[i+1],a[i+2],a[i+3],a[i+4]].sort((x,y)=>x-y);
+  const median = (near[3]+near[4])/2;
+  const deviations = near.map(x=>Math.abs(x-median)).sort((x,y)=>x-y);
+  const sigma = 1.4826*(deviations[3]+deviations[4])/2;
+  if (a[i]-median > 8*sigma && a[i] > 2*near[7])
+   out[i]=(a[i-1]+a[i+1])/2;
+ }
+ return out;
+}
+function features(samples, report = aiEvent, clean = false){
  report('Extracting vibration features',{samples:samples.length});
- const a=samples.map(s=>s.bump),n=a.length,sorted=[...a].sort((x,y)=>x-y);
+ const raw=samples.map(s=>s.bump),a=clean?removeSpikes(raw):raw,n=a.length,sorted=[...a].sort((x,y)=>x-y);
  const mean=a.reduce((x,y)=>x+y,0)/n,sd=Math.sqrt(a.reduce((v,x)=>v+(x-mean)**2,0)/n);
  const q=f=>sorted[Math.floor((n-1)*f)];
  let bursts=0;const threshold=mean+sd;for(let i=1;i<n;i++)if(a[i]>threshold&&a[i-1]<=threshold)bursts++;
@@ -330,22 +352,22 @@ function predict(f){
  if(completed?.mode==='guess'){
   if (!completed.prediction) {
    const candidates = trialGuessExamples ?? guessExamples();
-   winner = classify(f, candidates);
-   if (winner) completed.prediction = {label: winner, model: modelSignature(candidates), time: new Date().toISOString()};
+   winner = classify(useClean(candidates) ? completed.cleanFeatures : f, candidates);
+   if (winner) completed.prediction = {spikeFilter:useClean(candidates),label: winner, model: modelSignature(candidates), time: new Date().toISOString()};
   }
   winner=completed.prediction?.label;if(winner)aiEvent('Using locked test prediction',{material:winner});
- }else winner=classify(f);
+ }else winner=classify(useClean(guessExamples()) ? completed.cleanFeatures : f);
  return winner?'Closest learned material: '+winner+'. Confirm the actual material below to score this test.':'Include at least two trained materials before predicting.';
 }
 function finishTrial(){
  if(!recording)return;recording=false;
  const span=trialRows.length>1?trialRows.at(-1).t-trialRows[0].t:0;
  if(span<9.5||trialRows.length<sensorRate*9.5||Date.now()-lastData>2000){cancelTrial('Incomplete or slow capture: need 10 seconds with at least 95% of the requested samples. Try a lower rate if this repeats.');return;}
- completed={id:trial,mode:trialMode,label,features:features(trialRows),samples:trialRows.length,duration:span,sampleRate:sensorRate,signalMode:'z-highspeed-8bit',sensorData:trialRows.map(({t,device,x,y,z,bump})=>({t,device,x,y,z,bump}))};
+ completed={id:trial,mode:trialMode,label,features:features(trialRows),cleanFeatures:features(trialRows,()=>{},true),samples:trialRows.length,duration:span,sampleRate:sensorRate,signalMode:'z-highspeed-8bit',sensorData:trialRows.map(({t,device,x,y,z,bump})=>({t,device,x,y,z,bump}))};
  $('timer').textContent='Complete: '+trialRows.length+' readings over '+span.toFixed(1)+' seconds.';
  $('prediction').textContent=trialMode==='guess'?predict(completed.features):'Training recording ready for '+label+'. Click Teach this recording to save it.';$('teach').disabled=trialMode!=='train';ui();renderRecordingDownloads();
 }
-function validModel(m){return m&&m.version===3&&m.signalMode==='z-highspeed-8bit'&&Array.isArray(m.examples)&&m.examples.length<=2000&&m.examples.every(e=>typeof e.label==='string'&&e.label.trim().length>0&&e.label.length<=100&&Array.isArray(e.features)&&e.features.length===8&&e.features.every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0)&&Number.isInteger(e.sampleRate)&&e.sampleRate>=100&&e.sampleRate<=2000);}
+function validModel(m){return m&&m.version===3&&m.signalMode==='z-highspeed-8bit'&&Array.isArray(m.examples)&&m.examples.length<=2000&&m.examples.every(e=>typeof e.label==='string'&&e.label.trim().length>0&&e.label.length<=100&&(e.cleanFeatures===undefined||(Array.isArray(e.cleanFeatures)&&e.cleanFeatures.length===8&&e.cleanFeatures.every(Number.isFinite)))&&Array.isArray(e.features)&&e.features.length===8&&e.features.every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0)&&Number.isInteger(e.sampleRate)&&e.sampleRate>=100&&e.sampleRate<=2000);}
 function modelInfo(){renderRecordingDownloads();renderGuessChoices();renderEvaluation();renderTrainingRecordings();const counts=new Map();for(const e of learned)counts.set(e.label,(counts.get(e.label)||0)+1);$('modelInfo').textContent=learned.length?Array.from(counts,([k,v])=>k+': '+v+' trials').join(' · '):'No training examples yet.';}
 function renderTrainingRecordings() {
  const tableBody = $('trainingRows');
@@ -423,8 +445,12 @@ $('legacyBackup').onclick = () => {
 $('restore').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>5000000)throw Error('Backup is too large.');const m=JSON.parse(await file.text());if(!validModel(m))throw Error('This mode requires a v3 high-speed Z-axis backup. Record fresh training at the selected rate.');if(learned.length&&!confirm('Replace current training examples with this backup?'))return;learned=m.examples;persist();$('prediction').textContent='Model restored. Record a fresh test trial.';}catch(error){log(error.message);}finally{e.target.value='';}};
 $('resetModel').onclick=()=>{if(confirm('Delete all training examples? Save a backup first.')){forestSignals.clear();learned=[];persist();$('prediction').textContent='Training examples cleared.';}};
 
+function useClean(examples) {
+ return $('denoise').checked && examples.every(e=>e.cleanFeatures);
+}
 function guessExamples() {
- return learned.filter(example => !excludedGuessMaterials.has(example.label) && example.sampleRate === sensorRate);
+ const selected = learned.filter(example => !excludedGuessMaterials.has(example.label) && example.sampleRate === sensorRate);
+ return useClean(selected) ? selected.map(e=>({...e,features:e.cleanFeatures})) : selected;
 }
 function modelSignature(examples = guessExamples()) {
  return JSON.stringify({signalMode:'z-highspeed-8bit',sampleRate:sensorRate,examples:examples.map(example => [example.label, example.features])});
@@ -772,14 +798,14 @@ $('score').onclick=()=>{
  if(testResults.length>=5000){log('Test storage limit reached. Export results and clear an evaluation.');return;}
  const willTeach = $('teachAfterGuess').checked && learned.length < 2000 &&
   !learned.some(example => example.id === completed.id);
- testResults.push({usedForTraining:willTeach,id:completed.id,actual,predicted:completed.prediction.label,model:completed.prediction.model,time:completed.prediction.time,features:[...completed.features],duration:completed.duration,sampleCount:completed.samples,sampleRate:completed.sampleRate,signalMode:completed.signalMode,sensorData:completed.sensorData?.map(s=>({...s}))||null});saveTests();aiEvent('Test result and recording saved',{material:actual,predicted:completed.prediction.label,samples:completed.sensorData?.length||0});
+ testResults.push({spikeFilter:completed.prediction.spikeFilter,usedForTraining:willTeach,id:completed.id,actual,predicted:completed.prediction.label,model:completed.prediction.model,time:completed.prediction.time,features:[...completed.features],duration:completed.duration,sampleCount:completed.samples,sampleRate:completed.sampleRate,signalMode:completed.signalMode,sensorData:completed.sensorData?.map(s=>({...s}))||null});saveTests();aiEvent('Test result and recording saved',{material:actual,predicted:completed.prediction.label,samples:completed.sensorData?.length||0});
  if (!$('teachAfterGuess').checked || learned.some(example => example.id === completed.id)) return;
  if (learned.length >= 2000) {
   log('Test recorded. The training library is full, so the example was not added.');
   return;
  }
  const {id, features, samples, duration, sampleRate, signalMode} = completed;
- learned.push({id, label: actual, mode: 'train', features: [...features], samples, duration, sampleRate, signalMode});
+ learned.push({id, label: actual, mode: 'train', features: [...features], cleanFeatures: completed.cleanFeatures, samples, duration, sampleRate, signalMode});
  const saved = persist();
  log('Recorded the original guess and taught the trial as ' + actual + '.' +
   (saved ? ' The original score is in the confusion matrix.' : ' Download a model backup to keep the new training example.'));
@@ -918,14 +944,14 @@ function validLiveModel(model) {
      node.slice(2).every(child => Number.isInteger(child) && child > i && child < tree.length))));
 }
 // Run feature extraction and tree fitting off the serial reader's thread.
-function fitBrowserForest(records, sampleRate) {
+function fitBrowserForest(records, sampleRate, clean) {
  const classes = [...new Set(records.map(record => record.label))].sort();
  const windows = [];
  for (const record of records) {
   const category = classes.indexOf(record.label);
   for (let start = 0; start + LIVE_WINDOW <= record.signal.length; start += 50) {
    const signal = record.signal.subarray(start, start + LIVE_WINDOW);
-   windows.push({category, values: Float32Array.from(liveFeatures(signal))});
+   windows.push({category, values: Float32Array.from(liveFeatures(clean ? removeSpikes(signal) : signal))});
   }
  }
  const counts = classes.map((_, i) => windows.filter(row => row.category === i).length);
@@ -976,7 +1002,7 @@ function fitBrowserForest(records, sampleRate) {
   trees.push(tree);
   if (i % 10 === 9) postMessage({progress: i + 1});
  }
- return {format: 'svl-fft-rf-v2', sample_rate: sampleRate, classes, trees};
+ return {format: 'svl-fft-rf-v2', sample_rate: sampleRate, spikeFilter:clean, classes, trees};
 }
 
 const forestSignals = new Map();
@@ -1011,8 +1037,8 @@ $('fitForest').onclick = () => {
  const source = [
   'const LIVE_WINDOW = 500; let liveBasis;',
   'const liveHann = Float64Array.from({length:500}, (_,i) => .5-.5*Math.cos(2*Math.PI*i/499));',
-  liveFeatures.toString(), fitBrowserForest.toString(),
-  'onmessage = event => postMessage({model:fitBrowserForest(event.data.records,event.data.rate)});'
+  removeSpikes.toString(), liveFeatures.toString(), fitBrowserForest.toString(),
+  'onmessage = event => postMessage({model:fitBrowserForest(event.data.records,event.data.rate,event.data.clean)});'
  ].join('\n');
  const url = URL.createObjectURL(new Blob([source], {type:'text/javascript'}));
  const worker = new Worker(url);
@@ -1038,7 +1064,7 @@ $('fitForest').onclick = () => {
   resetLive();
   finish('Trained on ' + records.length + ' recordings at ' + rate + ' Hz. Save the model to use it again.');
  };
- worker.postMessage({records, rate});
+ worker.postMessage({records, rate, clean:$('denoise').checked});
 };
 $('saveForest').onclick = () => {
  if (liveModel) downloadTestFile(JSON.stringify(liveModel), 'application/json', 'live_model.json');
@@ -1050,12 +1076,15 @@ function liveStride() {
 let liveReady = false;
 let liveExamples = [];
 const quietLive = () => {};
+$('denoise').onchange = () => {resetLive();renderEvaluation();};
 function resetLive() {
  const forest = $('liveMethod').value === 'forest';
  $('forestFile').hidden = !forest;
  $('forestControls').hidden = !forest;
  $('saveForest').disabled = !liveModel;
  liveExamples = guessExamples();
+ const knn = useClean(liveExamples) ? 'filtered' : $('denoise').checked ? 'raw to match older examples' : 'raw';
+ $('noiseMode').textContent = 'k-NN uses ' + knn + ' readings. ' + (liveModel ? 'Loaded forest uses ' + (liveModel.spikeFilter===true?'filtered':'raw') + ' readings. Retrain to change its filter.' : 'New forests use the selected setting.');
  const labels = forest ? liveModel?.classes ?? [] : [...new Set(liveExamples.map(e => e.label))];
  $('liveMaterials').textContent = labels.length ? 'Candidates · ' + labels.join(', ') :
   forest ? 'Train here or load a saved forest.' : 'Teach materials at the connected sample rate to start.';
@@ -1087,10 +1116,10 @@ function updateLive(sample) {
  const signal = Float64Array.from(liveBuffer, (_, i) => liveBuffer[(liveCursor + i) % LIVE_WINDOW]);
  let winner;
  if ($('liveMethod').value === 'forest') {
-  winner = livePredict(liveModel, liveFeatures(signal));
+  winner = livePredict(liveModel, liveFeatures(liveModel.spikeFilter===true ? removeSpikes(signal) : signal));
  } else {
   const samples = Array.from(signal, (bump, i) => ({bump, t: i / sensorRate}));
-  winner = classify(features(samples, quietLive), liveExamples, quietLive, null);
+  winner = classify(features(samples, quietLive, useClean(liveExamples)), liveExamples, quietLive, null);
  }
  $('livePrediction').textContent = 'Live guess: ' + winner;
 }
