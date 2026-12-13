@@ -74,3 +74,9 @@ python3 fft_binary_rf.py vibration_experiment.zip --sample-rate 100 --export-mod
 Load the JSON in **Live surface identification** and set the Arduino to the same rate as the recordings. The rolling window holds 500 samples. At 100 Hz, 90% overlap updates the guess every 50 samples (0.5 seconds). Lower the overlap to update less often. At 2,000 Hz the same 500 samples cover 0.25 seconds. A model trained at 100 Hz needs the sensor running at 100 Hz.
 
 The live model predicts P120 or P1500 from FFT features and uses the training split from the Python evaluation. Use new trials to judge live accuracy. The JSON contains the fitted trees and sample rate. The dashboard loads it locally through the file picker.
+
+### Live predictions for multiple materials · v2.4.0
+
+Weighted k-NN starts from the dashboard training library. Teach at least two materials at the active sampling rate. Use Include in guesses to choose candidates. Live windows are shorter than the original 10-second training trials, so check performance on fresh scans.
+
+For a multiclass FFT random forest, include at least two separate labeled recordings per material at one sampling rate. Add --all-materials to the Python export command above and choose FFT random forest in the dashboard. The model uses the labels in its JSON file.

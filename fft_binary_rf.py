@@ -1,4 +1,4 @@
-"""Compare P120 and P1500 recordings using FFT features and a random forest."""
+"""Compare labeled recordings using FFT features and a random forest."""
 import argparse
 import json
 from math import ceil
@@ -16,7 +16,7 @@ WINDOW = 500
 HANN = np.hanning(WINDOW)
 
 
-def load_recordings(archive):
+def load_recordings(archive, all_materials=False):
     data, labels, seen_trials = {}, {}, set()
     with zipfile.ZipFile(archive) as recordings:
         for name in sorted(recordings.namelist()):
@@ -31,7 +31,7 @@ def load_recordings(archive):
             if len(materials) != 1:
                 raise ValueError(f"{name}: expected one actual material per recording")
             label = materials[0]
-            if label not in CLASSES:
+            if not label or (not all_materials and label not in CLASSES):
                 continue
             signal = frame["vibration_amplitude"].to_numpy(dtype=float)
             if len(signal) < WINDOW or not np.isfinite(signal).all():
@@ -73,13 +73,13 @@ def export_live_model(model, sample_rate, destination):
         for i, feature in enumerate(tree.feature):
             if feature < 0:
                 votes = tree.value[i, 0]
-                nodes.append([float(votes[0] / votes.sum())])
+                nodes.append([-1, *(votes / votes.sum()).tolist()])
             else:
                 nodes.append([int(feature), float(tree.threshold[i]),
                               int(tree.children_left[i]), int(tree.children_right[i])])
         trees.append(nodes)
     destination.write_text(json.dumps({
-        "format": "svl-fft-rf-v1",
+        "format": "svl-fft-rf-v2",
         "sample_rate": sample_rate,
         "classes": model.classes_.tolist(),
         "trees": trees,
@@ -94,18 +94,22 @@ def main():
                         default=Path(__file__).with_name("fft_binary_rf_results.csv"))
     parser.add_argument("--export-model", type=Path, help="Write a model JSON for live dashboard predictions")
     parser.add_argument("--sample-rate", type=int, help="Sampling rate used to record the CSVs")
+    parser.add_argument("--all-materials", action="store_true", help="Use every nonempty CSV material label")
     args = parser.parse_args()
     if args.export_model and not (args.sample_rate and 100 <= args.sample_rate <= 2000):
         parser.error("--export-model requires --sample-rate between 100 and 2000 matching the recordings")
     try:
-        data, labels = load_recordings(args.archive)
+        data, labels = load_recordings(args.archive, args.all_materials)
+        classes = sorted(set(labels.values())) if args.all_materials else CLASSES
+        if len(classes) < 2:
+            raise ValueError("Include at least two materials.")
         files = list(data)
-        counts = {label: list(labels.values()).count(label) for label in CLASSES}
+        counts = {label: list(labels.values()).count(label) for label in classes}
         print("Recordings:", counts)
         if min(counts.values()) < 2:
             raise ValueError("Need at least two labeled recordings per material: one for training and one for testing.")
         train, test = [], []
-        for label in CLASSES:
+        for label in classes:
             members = [name for name in files if labels[name] == label]
             held_out = min(len(members) - 1, ceil(len(members) * 0.2))
             class_train, class_test = train_test_split(members, test_size=held_out, random_state=42)
@@ -132,15 +136,15 @@ def main():
             "overlap": 90, "model": "RF", "train_windows": len(y_train),
             "test_overlap": overlap, "test_windows": len(actual),
             "window_accuracy": accuracy_score(actual, predicted),
-            "window_f1": f1_score(actual, predicted, labels=CLASSES, average="macro"),
+            "window_f1": f1_score(actual, predicted, labels=classes, average="macro"),
             "file_accuracy": accuracy_score(per_file.actual, per_file.pred),
-            "file_f1": f1_score(per_file.actual, per_file.pred, labels=CLASSES, average="macro"),
+            "file_f1": f1_score(per_file.actual, per_file.pred, labels=classes, average="macro"),
         })
         print(f"Test overlap {overlap}%")
-        print("Window confusion matrix (P120, P1500):")
-        print(confusion_matrix(actual, predicted, labels=CLASSES))
-        print("Recording confusion matrix (P120, P1500):")
-        print(confusion_matrix(per_file.actual, per_file.pred, labels=CLASSES))
+        print("Window confusion matrix", classes)
+        print(confusion_matrix(actual, predicted, labels=classes))
+        print("Recording confusion matrix", classes)
+        print(confusion_matrix(per_file.actual, per_file.pred, labels=classes))
         print(per_file.to_string())
 
     summary = pd.DataFrame(results)
