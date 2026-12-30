@@ -6,6 +6,16 @@ const script=html.split('<script>')[1].split('</script>')[0];
 new Function(script);
 function run(csv){
  const plan=parse(csv);
+ function wave(id,grade,hz){
+  return trace(Array.from({length:10*hz},(_,i)=>({trial_id:id,actual_material:grade,trial_seconds:String(i/hz),vibration_amplitude:String(Math.abs(.08*Math.sin(i)))})));
+ }
+ const first=wave('one','P80',750),second=wave('two','P1500',750);
+ drawTraces(first,second);
+ check(document.values.includes('Elapsed trial time (s)'));
+ let invalid=0;
+ for(const other of [first,wave('three','P120',2000)]){try{drawTraces(first,other)}catch{invalid++}}
+ check(invalid===2);
+ 
  function check(ok){if(!ok)throw Error('report or schedule check failed')}
  for(const label of ['P80','P120','P220','P800','P1000','P1500']){
   check(plan.filter(r=>r.phase==='train'&&r.material===label).length===15);
@@ -27,6 +37,6 @@ function run(csv){
  check(rejected===3);
 }
 const values=[];
-function element(){return {style:{},append(){},set textContent(v){values.push(v)}}}
-new Function('document','csv',script+String.fromCharCode(10)+'('+run.toString()+')(csv)')({createElement:element,getElementById:element,values},csv);
+function element(){return {style:{},setAttribute(){},append(){},set textContent(v){values.push(v)}}}
+new Function('document','csv',script+String.fromCharCode(10)+'('+run.toString()+')(csv)')({createElement:element,createElementNS:element,getElementById:element,values},csv);
 console.log('Report and schedule checks passed');

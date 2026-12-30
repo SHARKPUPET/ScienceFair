@@ -6,7 +6,13 @@
 <label>Test results <input type=file id="scores" accept=".csv"></label>
 <label>Completed trial sheet <input type=file id="plan" accept=".csv"></label>
 <button id="go">Build report</button> <button onclick="window.print()">Print / Save PDF</button>
-<p role="status" id="msg"></p></section><div id="out"></div>
+<p role="status" id="msg"></p></section><section><h2>Compare two recordings</h2>
+<p>Use the CSV button beside each individual test in Review test recordings. Choose the first valid test of each grade in advance. Each trace shows the same 250 ms interval starting 4 seconds into the trial.</p>
+<label>Recording A <input id="waveA" type="file" accept=".csv"></label>
+<label>Recording B <input id="waveB" type="file" accept=".csv"></label>
+<button id="plot">Plot recordings</button> <button id="removePlot">Clear traces</button>
+<p id="plotStatus" role="status"></p></section>
+<article id="waves"></article><div id="out"></div>
 <script>
 function parse(text){
  const rows=[];let line=[],field='',quoted=false;
@@ -46,6 +52,53 @@ function summarize(rows,key){
  const labels=[...new Set(rows.flatMap(r=>[r.actual,r[key]]))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
  const cells=labels.map(a=>labels.map(b=>rows.filter(r=>r.actual===a&&r[key]===b).length));
  return {labels,cells,correct:rows.filter(r=>r.actual===r[key]).length};
+}
+function trace(rows){
+ const first=rows[0];
+ if(!first?.actual_material||!first.trial_id||rows.length<2)throw Error('Select a labeled single-recording CSV from the dashboard.');
+ let prev=-1;
+ const points=[];
+ for(const r of rows){
+  const t=Number(r.trial_seconds),value=Number(r.vibration_amplitude);
+  if(!r.trial_seconds||!r.vibration_amplitude||r.trial_id!==first.trial_id||r.actual_material!==first.actual_material||
+     !Number.isFinite(t)||!Number.isFinite(value)||t<=prev||value<0)throw Error('Check the trial ID, label, times and amplitudes.');
+  prev=t;
+  if(t>=4&&t<4.25)points.push([t,value]);
+ }
+ if(+first.trial_seconds!==0||prev<9.5||points.length<2)throw Error('A full 10-second recording is required.');
+ const hz=(rows.length-1)/prev;
+ if(points[0][0]-4>1.5/hz||4.25-points.at(-1)[0]>1.5/hz||points.some(([t],i)=>i>0&&t-points[i-1][0]>1.5/hz))
+  throw Error('Timing gap inside the selected interval. Check the recording.');
+ return {label:first.actual_material,id:first.trial_id,hz,points};
+}
+function drawTraces(a,b){
+ if(a.id===b.id)throw Error('Select two distinct trials.');
+ if(Math.abs(a.hz-b.hz)>.02*Math.min(a.hz,b.hz))throw Error('Choose recordings made at the same rate.');
+ const max=Math.max(.01,Math.ceil(100*Math.max(...[a,b].flatMap(r=>r.points.map(p=>p[1]))))/100);
+ const root=byId('waves');
+ add(root,'h2','Vertical vibration on '+a.label+' and '+b.label);
+ add(root,'p','Amplitude (g) • Absolute Z-axis deviation from the moving baseline, before spike filtering. Both plots use the same scale.');
+ function node(parent,tag,attrs,label){
+  const item=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [key,value] of Object.entries(attrs))item.setAttribute(key,value);
+  if(label!==undefined)item.textContent=label;
+  parent.append(item);
+  return item;
+ }
+ const svg=node(root,'svg',{viewBox:'0 0 800 440',width:'100%',role:'img','aria-label':'Vibration traces from 4.00 to 4.25 seconds for '+a.label+' and '+b.label});
+ for(const [i,r] of [a,b].entries()){
+  const y=32+193*i;
+  node(svg,'text',{x:68,y:y-10,'font-weight':'bold'},r.label+' · '+r.hz.toFixed(1)+' Hz measured');
+  for(const f of [0,.5,1]){
+   const py=y+142*(1-f);
+   node(svg,'line',{x1:66,x2:770,y1:py,y2:py,stroke:'#bbb'});
+   node(svg,'text',{x:58,y:py+5,'text-anchor':'end'},(max*f).toFixed(3));
+  }
+  node(svg,'polyline',{points:r.points.map(([t,v])=>[66+(t-4)*2816,y+142*(1-v/max)].join(',')).join(' '),stroke:i?'#724994':'#12675c','stroke-width':1.6,fill:'none'});
+ }
+ for(let i=0;i<=5;i++)node(svg,'text',{x:66+i*140.8,y:393,'text-anchor':'middle'},(4+i*.05).toFixed(2));
+ node(svg,'text',{x:410,y:423,'text-anchor':'middle'},'Elapsed trial time (s)');
+ for(const r of [a,b])add(root,'div',r.label+' · '+r.id);
 }
 const byId=id=>document.getElementById(id);
 function add(parent,tag,value){const e=document.createElement(tag);e.textContent=value??'';parent.append(e);return e}
@@ -108,6 +161,19 @@ function render(rows){
  for(const r of errors)add(out,'p',r.trial_id+' · Actual '+r.actual+' · k-NN '+r.predicted+' · Forest '+r.forest_prediction);
  add(out,'p','Results apply to these trials. Repeated scans of one piece may be correlated. Check specimen separation, settings and trial exclusions in your log.');
 }
+byId('removePlot').onclick=()=>{byId('waves').replaceChildren();byId('plotStatus').textContent=''};
+byId('plot').onclick=async()=>{
+ byId('removePlot').onclick();
+ try{
+  const loadTrace=async id=>{
+   const f=byId(id).files[0];
+   if(!f||f.size>12000000)throw Error('Select two individual recording files under 12 MB each.');
+   return trace(parse(await f.text()));
+  };
+  drawTraces(await loadTrace('waveA'),await loadTrace('waveB'));
+  byId('plotStatus').textContent='Traces ready for printing.';
+ }catch(e){byId('plotStatus').textContent=e.message}
+};
 byId('go').onclick=async()=>{
  byId('out').replaceChildren();
  try{

@@ -70,3 +70,7 @@ Run from the repository root with Node.js.
 - `node tests/dashboard.cjs --volume` checks classification and CSV size at 20,000 samples per recording.
 - `node tests/report.cjs` checks counts, chart labels, pair swaps and rejection of invalid inputs.
 - `node tests/pilot.cjs` simulates all 150 trials at a nominal 750 Hz. It uses artificial periodic signals, reloads serialized features, recovers training amplitudes, fits the browser forest and passes 60 scored trials through the CSV report parser. It serializes each trial separately to limit memory. The DOM, local storage, file downloads and IndexedDB are simulated. This check cannot measure browser storage quota, sensor fidelity, speed on the target laptop or actual identification accuracy.
+
+## Board waveform comparison
+
+Before viewing results, choose the first valid held-out P80 and P1500 trials in the log. From Review test recordings, use CSV beside each of those trials. Open Report.html and choose those two files under Compare two recordings. The plots share a scale and show the 4.00 to 4.25 second interval. The plot uses amplitude before spike filtering. Check the printed trial IDs against the selected runs. If a gap or mismatched rate prevents plotting, document it and follow the same predeclared selection rule for both grades. These traces illustrate examples and cannot by themselves establish classification accuracy.
