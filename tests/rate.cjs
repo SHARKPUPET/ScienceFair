@@ -1,0 +1,8 @@
+// Synthetic serial and browser controls. This cannot validate physical USB throughput.
+const fs=require('node:fs');
+const source=fs.readFileSync('AccelerometerDashboard.html','utf8').split('<script>')[1].split('</script>')[0];
+const before="const noop=()=>{}, elements={};let now=0;\nfunction element(){return {value:'',textContent:'',checked:false,hidden:true,style:{},classList:{toggle:noop},addEventListener:noop,append:noop,appendChild:noop,createTHead:element,createTBody:element,insertRow:element,insertCell:element,setAttribute:noop,replaceChildren:noop,querySelectorAll:()=>[]}}\nconst document={...element(),hidden:false,getElementById:id=>elements[id]??=element(),createElement:element};\nconst localStorage={getItem:()=>null,setItem:noop},window=element(),performance={now:()=>now},setInterval=noop,navigator={},indexedDB={open:element},postMessage=noop;\ndocument.getElementById('scoreView').value='predicted';\ndocument.getElementById('denoise').checked=true;\n";
+const simulate="port={};resultsLoading=false;\nconst checks=[];\nfor(const [hz,actual,skipped,stats] of [[750,750,0,true],[2000,2000,0,true],[2000,750,1250,true],[2000,2000,0,false],[2000,2000,1,true]]){\n now=0; accept('#SVL,3,'+hz+',2000,0.016,5376,8');\n $('checkRate').onclick();\n for(let i=0;i<actual*11&&rateCheck;i++){\n   now=i*1000/actual;\n   if(stats&&i&&!(i%actual))accept('#STATS,'+actual+',1000,'+skipped+',0');\n   accept(Math.round(now*1000)+',0,0,'+(60+i%4));\n }\n checks.push($('checkStatus').textContent);\n}\nreturn checks;";
+const checks=new Function(before+source+simulate)();
+['Pass','Pass','Unstable','Inconclusive','Unstable'].forEach((prefix,i)=>{if(!checks[i].startsWith(prefix))throw Error(checks[i])});
+console.log(checks);

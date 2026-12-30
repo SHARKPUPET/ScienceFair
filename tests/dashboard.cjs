@@ -8,6 +8,7 @@ function part(a,b){
  return script.slice(begin,end);
 }
 const source=[
+ part('function recoverBatch', "$('recoverSignals').onchange"),
  part('function fitsTrial','function ui('),
  part('function recordingCSV','function renderRecordingDownloads'),
  part('function field(', "$('export').onclick"),
@@ -21,6 +22,15 @@ const source=[
 function run(){
  function check(ok,name){if(!ok)throw Error(name)}
  const quiet=()=>{};
+ const sample=Array.from({length:1000},(_,i)=>({t:i/100,bump:Math.abs(Math.sin(i))}));
+ const entry={samples:1000,features:features(sample,quiet),cleanFeatures:features(sample,quiet,true)};
+ const libraryMap=new Map([['recovery',entry]]),pending=new Map();
+ const raw='trial_id,mode,material,received_seconds,device_timestamp,bump_strength,x,y,z'+String.fromCharCode(10)+sample.map(({t,bump})=>['"recovery"','"train"','"P80"',t,'',bump,0,0,0].join(',')).join(String.fromCharCode(10));
+ recoverBatch(raw,libraryMap,pending);
+ check(pending.get('recovery')[400]===sample[400].bump,'recover exact signal');
+ let rejected=false;
+ try{recoverBatch(raw.replace(',0,,0,',',0,,99,'),libraryMap,new Map())}catch{rejected=true}
+ check(rejected,'mismatch rejected');
  check(fitsTrial(60000,2000)&&!fitsTrial(80000,2000),'trial cap');
  if(process.argv.includes('--volume')){
   let rows=0, batches=0, readings=0, bytes=0;
