@@ -59,7 +59,7 @@ dialog { width:min(600px,92vw); max-height:85vh; overflow:auto; background:var(-
 dialog::backdrop { background:#0006; }
 .release-list { padding-left:20px; line-height:1.6; }
 </style></head><body>
-<header><div><div class="app-identity"><h1>Surface Vibration Lab</h1><button type="button" id="versionButton" class="version-link" aria-haspopup="dialog">v2.7.0 · Z-axis</button></div><p class="release-date">Updated December 13, 2026</p><p>Record, teach, and identify materials.</p></div><a href="https://sharkpupet.github.io/material-explorer/" rel="noopener" target="_blank">Material Explorer ↗</a></header>
+<header><div><div class="app-identity"><h1>Surface Vibration Lab</h1><button type="button" id="versionButton" class="version-link" aria-haspopup="dialog">v2.8.0 · Z-axis</button></div><p class="release-date">Updated December 13, 2026</p><p>Record, teach, and identify materials.</p></div><a href="https://sharkpupet.github.io/material-explorer/" rel="noopener" target="_blank">Material Explorer ↗</a></header>
 <div aria-label="Lab views" class="view-tabs" role="tablist">
 <button aria-controls="dashboard" aria-selected="true" id="dashboardTab" role="tab" type="button">Dashboard</button>
 <button aria-controls="advanced" aria-selected="false" id="advancedTab" role="tab" tabindex="-1" type="button">Advanced</button>
@@ -82,6 +82,11 @@ dialog::backdrop { background:#0006; }
 <p>Storage full? Save both backups before clearing anything. Results JSON and training backups are separate from saved forests.</p>
 <div class="actions"><button data-action="exportBundle">Save results + recordings</button><button data-action="backup">Save training backup</button></div>
 </details>
+<details><summary>How to run a comparison</summary>
+<ol><li>Connect the Arduino. Teach several separate recordings per material at one rate.</li>
+<li>Choose FFT random forest in Live method and train it. Try live identification.</li>
+<li>Switch recording to Guess. Keep automatic teaching off for a fixed test set. Confirm the actual material after each fresh trial.</li>
+<li>Open Confusion matrix and choose either paired model. Both use the same scored trials.</li></ol></details>
 <section id="connection"><h2>Arduino</h2><p>Use desktop Chrome or Edge. Close Serial Monitor before connecting.</p><div class="actions"><button class="primary" id="connect">Connect Arduino</button><button disabled="" id="disconnect">Disconnect</button><p id="status" role="status">Disconnected</p><button data-jump="helpOptions">Connection help</button></div><div class="actions"><label>Samples per second<input id="sampleRate" type="number" min="100" max="2000" step="1" value="2000"/></label><button id="applyRate" disabled>Apply rate</button></div><p id="rateStatus" role="status">Upload the new 1,000,000-baud sketch. Adjustable 100–2,000 Hz at 8-bit resolution.</p><p class="hint"><a href="arduino/accelerometer/accelerometer.ino" download>Download Arduino sketch</a></p><details><summary>Connection settings</summary><label>Baud rate<select id="baud"><option>9600</option><option>115200</option><option selected="">1000000</option><option>57600</option><option>38400</option></select></label><p class="hint">Match Serial.begin() in your Arduino sketch.</p></details></section>
 <div class="lab-workspace"><div class="lab-controls"><section id="recording"><h2>Record</h2><label>Activity<select id="mode"><option value="train">Train a material</option><option value="guess">Guess a material</option></select></label><p id="modeHint"></p>
 <fieldset hidden="" id="guessOptions">
@@ -90,7 +95,7 @@ dialog::backdrop { background:#0006; }
 <div class="actions" id="guessChoices"></div>
 <button disabled="" id="resetGuessChoices" type="button">Reset guess selection</button>
 <p class="hint" id="guessChoicesStatus"></p>
-</fieldset><input aria-label="Training material name" id="label" maxlength="100" placeholder="Material name, e.g. wood"/><p id="timer" role="status">Record a 10-second trial. Keep this tab visible.</p><progress aria-label="Recording progress" id="trialProgress" max="10" value="0"></progress><div class="actions"><button class="primary" disabled="" id="record">Start recording</button></div><p id="notice" role="status"></p><button data-jump="helpOptions">Recording help</button><div class="actions"><p class="hint" id="count">0 recorded samples</p><button type="button" class="danger" id="clear" disabled>Reset recorded samples</button></div><p class="result" id="prediction" role="status">Start by recording a known material, then teach it to the model.</p><div class="actions"><button class="primary" disabled="" id="teach">Teach this recording</button><button disabled="" id="guess">Guess material</button></div><div class="score-recording" id="scoreRecording"><label>Actual material<input id="actual" list="materials" maxlength="100" placeholder="What was the material?"/></label><datalist id="materials"></datalist><label><input type="checkbox" id="teachAfterGuess" style="display:inline"> Also teach this recording as the actual material</label><div class="actions"><button class="primary" disabled="" id="score">Save result + recording</button></div><p id="evaluationStatus" role="status"></p></div><details id="recordingFiles"><summary>Recording files</summary><div class="actions"><button disabled="" id="export">Export recordings CSV</button></div><p class="hint">Download a CSV for each trial below. Saved test recordings stay available after reload. Export other recordings before closing the page.</p>
+</fieldset><input aria-label="Training material name" id="label" maxlength="100" placeholder="Material name, e.g. wood"/><p id="quality" role="status"></p><p id="comparison" role="status"></p><p id="timer" role="status">Record a 10-second trial. Keep this tab visible.</p><progress aria-label="Recording progress" id="trialProgress" max="10" value="0"></progress><div class="actions"><button class="primary" disabled="" id="record">Start recording</button></div><p id="notice" role="status"></p><button data-jump="helpOptions">Recording help</button><div class="actions"><p class="hint" id="count">0 recorded samples</p><button type="button" class="danger" id="clear" disabled>Reset recorded samples</button></div><p class="result" id="prediction" role="status">Start by recording a known material, then teach it to the model.</p><div class="actions"><button class="primary" disabled="" id="teach">Teach this recording</button><button disabled="" id="guess">Guess material</button></div><div class="score-recording" id="scoreRecording"><label>Actual material<input id="actual" list="materials" maxlength="100" placeholder="What was the material?"/></label><datalist id="materials"></datalist><label><input type="checkbox" id="teachAfterGuess" style="display:inline"> Also teach this recording as the actual material</label><div class="actions"><button class="primary" disabled="" id="score">Save result + recording</button></div><p id="evaluationStatus" role="status"></p></div><details id="recordingFiles"><summary>Recording files</summary><div class="actions"><button disabled="" id="export">Export recordings CSV</button></div><p class="hint">Download a CSV for each trial below. Saved test recordings stay available after reload. Export other recordings before closing the page.</p>
 <p class="hint" id="recordingFilesEmpty">No recordings available yet.</p>
 <ul id="recordingDownloads"></ul>
 </details></section><section><h2>Training library</h2><p id="modelInfo"></p>
@@ -124,8 +129,13 @@ dialog::backdrop { background:#0006; }
 <label><input id="liveEnabled" type="checkbox" style="display:inline" checked> Live predictions</label></div>
 <p id="liveTiming" class="hint"></p><p id="livePrediction" class="result">Train a forest or load a saved model.</p>
 </section><section id="liveSignal"><h2>Vertical vibration · Z axis</h2><div class="values"><span>Amplitude <b id="bump">—</b></span></div><canvas aria-label="Live surface vibration amplitude graph" id="graph"></canvas><p class="hint">Latest 500 readings. Align Z vertically and apply repeatable up-and-down vibration with the platter stopped.</p><details><summary>What does this measure?</summary><p>Z vibration amplitude is the absolute difference between Z acceleration and a slowly changing Z baseline. Keep sensor orientation fixed. Units match your sketch.</p></details></section><section id="results"><h2>Test results</h2><h3>Confusion matrix</h3>
+<label>Show predictions from <select id="scoreView">
+<option value="predicted">k-NN · all eligible tests</option>
+<option value="paired">k-NN · paired tests</option><option value="forest">Random forest · paired tests</option>
+<option value="rawGuess">k-NN · filter off</option><option value="cleanGuess">k-NN · filter on</option>
+</select></label><p id="pairedSummary"></p><p id="filterSummary" class="hint"></p>
 <label>Tests to include <select id="scope"><option value="current">Current evaluation</option><option value="all">All saved tests · all models and rates</option></select></label>
-<p class="hint">Rows show actual materials. Columns show guesses. Only confirmed 10-second k-NN tests count here. Live predictions are unscored.</p><p class="hint" id="evaluationMaterials"></p><p class="hint">Rows = actual material. Columns = prediction. Each 10-second test adds one count. Correct guesses appear on the diagonal.</p><p id="accuracy">No scored tests yet.</p><div class="scroll" id="matrix"></div><p class="hint" id="matrixEmpty">Your matrix will appear after you save your first test result.</p><p id="storageStatus" role="status"></p><button data-jump="helpOptions">Storage help</button>
+<p class="hint">Rows show actual materials. Columns show guesses. Each confirmed recording counts once in the selected view. Live predictions are unscored.</p><p class="hint" id="evaluationMaterials"></p><p class="hint">Rows = actual material. Columns = prediction. Each 10-second test adds one count. Correct guesses appear on the diagonal.</p><p id="accuracy">No scored tests yet.</p><div class="scroll" id="matrix"></div><p class="hint" id="matrixEmpty">Your matrix will appear after you save your first test result.</p><p id="storageStatus" role="status"></p><button data-jump="helpOptions">Storage help</button>
 <details>
 <summary>Filtered confusion matrix</summary>
 <p class="hint">Uncheck materials to hide their actual test rows. If a visible material was guessed as a hidden one, that error appears in the “Hidden predictions” column.</p>
@@ -149,9 +159,9 @@ dialog::backdrop { background:#0006; }
 </main>
 <dialog id="versionDialog" aria-labelledby="versionTitle">
  <form method="dialog" style="text-align:right"><button autofocus>Close</button></form>
- <h2 id="versionTitle">Surface Vibration Lab · v2.7.0</h2>
+ <h2 id="versionTitle">Surface Vibration Lab · v2.8.0</h2>
  <p>Released December 13, 2026 · Z-axis vibration</p>
- <ul class="release-list"><li>Automatic spike removal with raw signal comparison.</li><li>Review individual errors, correct labels and view all saved tests.</li><li>Corrected the release date shown in this window.</li><li>Train and save a live random forest in your browser.</li><li>Live weighted k-NN for taught materials and support for multiclass FFT forests.</li><li>Live FFT random forest predictions with adjustable overlap.</li><li>Keep Guess + Teach scores visible in the confusion matrix after training.</li><li>Optionally teach a Guess recording after confirming its actual material.</li><li>Use larger browser storage for saved test recordings.</li><li>Reset the session’s recorded samples from the recording panel.</li><li>Adjustable 100–2,000 Hz capture with the new Arduino sketch, device timing, and live rate diagnostics.</li>
+ <ul class="release-list"><li>Compare both models on the same tests and check recording quality.</li><li>Automatic spike removal with raw signal comparison.</li><li>Review individual errors, correct labels and view all saved tests.</li><li>Corrected the release date shown in this window.</li><li>Train and save a live random forest in your browser.</li><li>Live weighted k-NN for taught materials and support for multiclass FFT forests.</li><li>Live FFT random forest predictions with adjustable overlap.</li><li>Keep Guess + Teach scores visible in the confusion matrix after training.</li><li>Optionally teach a Guess recording after confirming its actual material.</li><li>Use larger browser storage for saved test recordings.</li><li>Reset the session’s recorded samples from the recording panel.</li><li>Adjustable 100–2,000 Hz capture with the new Arduino sketch, device timing, and live rate diagnostics.</li>
   <li>Graph and classifier use baseline-removed Z-axis vibration.</li>
   <li>Separate storage for Z-axis training, with earlier model backups available.</li>
   <li>Compact recording workflow styled after Material Explorer.</li>
@@ -223,7 +233,7 @@ let lastAIProgress=0;
 function aiEvent(stage,data){$('aiStage').textContent=stage;const entry=new Date().toLocaleTimeString()+' · '+stage+(data===undefined?'':'\n'+JSON.stringify(data,null,2));$('aiActivity').textContent=($('aiActivity').textContent+'\n'+entry).slice(-24000);$('aiActivity').scrollTop=$('aiActivity').scrollHeight;}
 
 let trialMode='train';
-let trialGuessExamples = null;
+let trialGuessExamples = null, trialForest = null, trialLibrary = [];
 const excludedGuessMaterials = new Set();
 let recordingStart=0,trialRows=[],completed=null,learned=[],trialTaught=false;
 let testResults=[],testsUnsaved=false;
@@ -279,6 +289,9 @@ $('record').onclick=()=>{
   log('Include at least two trained materials to start guessing.');
   return;
  }
+ trialForest = trialMode === 'guess' ? liveModel : null;
+ trialLibrary = learned.filter(e=>e.sampleRate===sensorRate && !excludedGuessMaterials.has(e.label)).map(e=>({...e}));
+ $('quality').textContent = $('comparison').textContent = '';
  trialGuessExamples = trialMode === 'guess'
   ? candidates.map(({id, label, features, cleanFeatures}) => ({id, label, cleanFeatures, features: [...features]}))
   : null;
@@ -359,11 +372,59 @@ function predict(f){
  }else winner=classify(useClean(guessExamples()) ? completed.cleanFeatures : f);
  return winner?'Closest learned material: '+winner+'. Confirm the actual material below to score this test.':'Include at least two trained materials before predicting.';
 }
+function signalQuality(samples, rate) {
+ const span = samples.at(-1).t - samples[0].t;
+ const measuredHz = span > 0 ? (samples.length-1)/span : 0;
+ let gaps=0;
+ for(let i=1;i<samples.length;i++){
+  const dt=samples[i].t-samples[i-1].t;
+  if(dt<=0 || dt>1.5/rate) gaps++;
+ }
+ const raw=samples.map(s=>s.bump);
+ const spikes=removeSpikes(raw).reduce((n,v,i)=>n+(v!==raw[i]),0);
+ const flat=raw.every(v=>v===raw[0]);
+ return {measuredHz,gaps,spikes,flat};
+}
+function pairedPredictions(record, library, forest) {
+ const result={};
+ const labels=new Set(library.map(e=>e.label));
+ if(library.length && library.every(e=>e.cleanFeatures)){
+  result.rawGuess=classify(record.features,library,()=>{},record.id);
+  result.cleanGuess=classify(record.cleanFeatures,library.map(e=>({...e,features:e.cleanFeatures})),()=>{},record.id);
+ }
+ if(!forest || forest.sample_rate!==record.sampleRate ||
+    labels.size!==forest.classes.length || !forest.classes.every(label=>labels.has(label))){
+  return {...result,reason:'Train or load a forest with the same materials and rate before the next Guess.'};
+ }
+ const signal=Float64Array.from(record.sensorData,s=>s.bump);
+ const votes=new Map(forest.classes.map(label=>[label,0]));
+ let windows=0;
+ for(let i=0;i+LIVE_WINDOW<=signal.length;i+=LIVE_WINDOW){
+  const w=signal.subarray(i,i+LIVE_WINDOW);
+  const label=livePredict(forest,liveFeatures(forest.spikeFilter===true ? removeSpikes(w) : w));
+  votes.set(label,votes.get(label)+1);
+  windows++;
+ }
+ if(!windows) return {...result,reason:'Need 500 samples for a forest prediction.'};
+ const ranked=[...votes].sort((a,b)=>b[1]-a[1]);
+ return {...result,forest:ranked[0][0],windows,tied:ranked[0][1]===ranked[1][1],
+  forestFilter:forest.spikeFilter===true,forestId:forest.trainingId || 'external or earlier model'};
+}
 function finishTrial(){
  if(!recording)return;recording=false;
  const span=trialRows.length>1?trialRows.at(-1).t-trialRows[0].t:0;
+ if(trialRows.length && sensorRate){
+  const q=signalQuality(trialRows,sensorRate);
+  $('quality').textContent = q.measuredHz.toFixed(1)+' Hz measured / '+sensorRate+' Hz requested · '+q.gaps+' timing gaps · '+q.spikes+' possible spikes'+(q.flat?' · Flat signal. Check contact.':q.gaps || Math.abs(q.measuredHz-sensorRate)>sensorRate*.05?' · Check timing before scoring.':'');
+ }
  if(span<9.5||trialRows.length<sensorRate*9.5||Date.now()-lastData>2000){cancelTrial('Incomplete or slow capture: need 10 seconds with at least 95% of the requested samples. Try a lower rate if this repeats.');return;}
  completed={id:trial,mode:trialMode,label,features:features(trialRows),cleanFeatures:features(trialRows,()=>{},true),samples:trialRows.length,duration:span,sampleRate:sensorRate,signalMode:'z-highspeed-8bit',sensorData:trialRows.map(({t,device,x,y,z,bump})=>({t,device,x,y,z,bump}))};
+ completed.quality=signalQuality(trialRows,sensorRate);
+ if(trialMode==='guess'){
+  const paired=pairedPredictions(completed,trialLibrary,trialForest);
+  completed.comparison=paired;
+  $('comparison').textContent=paired.reason || 'Random forest · '+paired.forest+' · '+paired.windows+' full windows'+(paired.tied?' · Vote tied, first tied class chosen.':'');
+ }
  $('timer').textContent='Complete: '+trialRows.length+' readings over '+span.toFixed(1)+' seconds.';
  $('prediction').textContent=trialMode==='guess'?predict(completed.features):'Training recording ready for '+label+'. Click Teach this recording to save it.';$('teach').disabled=trialMode!=='train';ui();renderRecordingDownloads();
 }
@@ -634,12 +695,23 @@ function renderReviews(results) {
   button('Change material', () => correctLabel(t.id, t.actual));
   if (t.sensorData?.length) button('CSV', () => downloadTestFile(recordingCSV({id:t.id,mode:'guess',material:t.actual,predicted:t.predicted,predictionTime:t.time,samples:t.sensorData}), 'text/csv', 'recording-'+t.id+'.csv'));
   button('Remove test', () => {
-   if (!confirm('Delete this test and its saved readings? This changes the matrix. Any training example stays.')) return;
-   testResults = testResults.filter(item => item !== t);
+   if (!confirm('Delete this trial, all its predictions and its saved readings? This changes the matrix. Any training example stays.')) return;
+   testResults = testResults.filter(item => item.id !== t.id);
    saveTests();
   });
  }
 }
+function scoreRows(tests, view){
+ if(view==='predicted') return tests;
+ const key=view==='paired'?'forest':view;
+ return tests.filter(t=>t.comparison?.[key]!=null).map(t=>({...t,
+  predicted:view==='paired'?t.predicted:t.comparison[key]}));
+}
+function comparisonSummary(tests, left, right, names){
+ const a=matrixData(scoreRows(tests,left)), b=matrixData(scoreRows(tests,right));
+ return a.total ? names+' · '+a.total+' shared trials · '+[a,b].map(m=>(100*m.correct/m.total).toFixed(1)+'%').join(' vs ') : names+' · No shared trials yet.';
+}
+$('scoreView').onchange=renderEvaluation;
 function renderEvaluation(){
  const candidates = guessExamples();
  const signature = modelSignature(candidates);
@@ -649,9 +721,12 @@ function renderEvaluation(){
   : 'Include trained materials to view their evaluation.';
  const currentResults = testResults.filter(test => test.model === signature);
  const taughtIds = new Set(learned.map(example => example.id));
- const results = $('scope').value === "all" ? testResults : testResults.filter(test => test.model === signature ||
+ const eligible = $('scope').value === "all" ? testResults : testResults.filter(test => test.model === signature ||
   ((sensorRate === null || test.sampleRate === sensorRate) &&
    (test.usedForTraining || taughtIds.has(test.id))));
+ const results=scoreRows(eligible,$('scoreView').value);
+ $('pairedSummary').textContent=comparisonSummary(eligible,'paired','forest','k-NN vs random forest');
+ $('filterSummary').textContent=comparisonSummary(eligible,'rawGuess','cleanGuess','k-NN filter off vs on')+' Requires new training recordings with both feature sets.';
  const data = matrixData(results);
  renderReviews(results);
  if ($('scope').value === 'all') $('evaluationMaterials').textContent = 'Combined history across models and rates. This accuracy covers multiple evaluations.';
@@ -798,7 +873,7 @@ $('score').onclick=()=>{
  if(testResults.length>=5000){log('Test storage limit reached. Export results and clear an evaluation.');return;}
  const willTeach = $('teachAfterGuess').checked && learned.length < 2000 &&
   !learned.some(example => example.id === completed.id);
- testResults.push({spikeFilter:completed.prediction.spikeFilter,usedForTraining:willTeach,id:completed.id,actual,predicted:completed.prediction.label,model:completed.prediction.model,time:completed.prediction.time,features:[...completed.features],duration:completed.duration,sampleCount:completed.samples,sampleRate:completed.sampleRate,signalMode:completed.signalMode,sensorData:completed.sensorData?.map(s=>({...s}))||null});saveTests();aiEvent('Test result and recording saved',{material:actual,predicted:completed.prediction.label,samples:completed.sensorData?.length||0});
+ testResults.push({quality:completed.quality,comparison:completed.comparison,spikeFilter:completed.prediction.spikeFilter,usedForTraining:willTeach,id:completed.id,actual,predicted:completed.prediction.label,model:completed.prediction.model,time:completed.prediction.time,features:[...completed.features],duration:completed.duration,sampleCount:completed.samples,sampleRate:completed.sampleRate,signalMode:completed.signalMode,sensorData:completed.sensorData?.map(s=>({...s}))||null});saveTests();aiEvent('Test result and recording saved',{material:actual,predicted:completed.prediction.label,samples:completed.sensorData?.length||0});
  if (!$('teachAfterGuess').checked || learned.some(example => example.id === completed.id)) return;
  if (learned.length >= 2000) {
   log('Test recorded. The training library is full, so the example was not added.');
@@ -814,7 +889,7 @@ $('score').onclick=()=>{
 };
 $('exportTests').onclick=()=>{
  const models=[...new Set(testResults.map(t=>t.model))];
- const csv='model_version,trial_id,actual,predicted,correct,prediction_time\n'+testResults.map(t=>[models.indexOf(t.model)+1,field(t.id),field(t.actual),field(t.predicted),t.actual===t.predicted?1:0,field(t.time)].join(',')).join('\n');
+ const csv='model_version,trial_id,actual,predicted,correct,prediction_time,forest_prediction,forest_id,forest_filter,forest_tie,knn_filter,knn_raw,knn_filtered,measured_hz,timing_gaps,possible_spikes\n'+testResults.map(t=>[models.indexOf(t.model)+1,field(t.id),field(t.actual),field(t.predicted),t.actual===t.predicted?1:0,field(t.time),field(t.comparison?.forest??''),field(t.comparison?.forestId??''),t.comparison?.forestFilter??'',t.comparison?.tied??'',t.spikeFilter??'',field(t.comparison?.rawGuess??''),field(t.comparison?.cleanGuess??''),t.quality?.measuredHz??'',t.quality?.gaps??'',t.quality?.spikes??''].join(',')).join('\n');
  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'})),a=document.createElement('a');a.href=url;a.download='material-test-results.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
 };
 $('clearTests').onclick=()=>{if(confirm('Clear test results for the current model? Export first to preserve them.')){const signature=modelSignature();testResults=testResults.filter(t=>t.model!==signature);saveTests();}};
@@ -1059,6 +1134,7 @@ $('fitForest').onclick = () => {
   }
   if (!validLiveModel(data.model)) return finish('Model validation failed.');
   $('forestHelp').hidden = true;
+  data.model.trainingId = new Date().toISOString();
   liveModel = data.model;
   $('liveModel').value = '';
   resetLive();
