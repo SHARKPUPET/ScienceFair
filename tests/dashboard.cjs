@@ -28,14 +28,24 @@ function run(){
  const model=fitBrowserForest(library.map(r=>({label:r.label,signal:Float64Array.from(r.sensorData,x=>x.bump)})),100,true);
  check(validLiveModel(model),'valid forest');
  const record=fixture('3','B',80,0.3);
+ const history=[];
+ combineVotes(history,[['A',1]],3);
+ combineVotes(history,[['A',1]],3);
+ check(combineVotes(history,[['B',1]],3)[0][0]==='A','single transient');
+ check(combineVotes(history,[['B',1]],3)[0][0]==='B','new majority');
+ check(closeMatch(voteShares([['A',51],['B',49]])),'close match');
+ for(const [name,k] of [['A',8],['B',80]]) for(let i=0;i<100;i++){
+  const f=fixture('fresh',name,k,i*.06);
+  check(classify(f.features,library,quiet,null)===name,'phase shift '+i);
+ }
  const before=JSON.stringify(record);
  const result=pairedPredictions(record,library,model);
- check(result.forest==='B' && result.windows===2 && result.rawGuess==='A' && result.cleanGuess==='A','fresh predictions');
+ check(result.forest==='B' && result.windows===2 && result.rawGuess==='B' && result.cleanGuess==='B','fresh predictions');
  check(!pairedPredictions(record,library,{...model,sample_rate:200}).forest,'wrong rate');
  check(!pairedPredictions(record,library,{...model,classes:['A','C']}).forest,'wrong labels');
  check(!pairedPredictions(record,[old,library[1]],null).cleanGuess,'legacy features');
  check(JSON.stringify(record)===before,'preserve readings');
- const trials=[{actual:'B',predicted:result.rawGuess,comparison:result},{actual:'A',predicted:'A'}];
+ const trials=[{actual:'B',predicted:'A',comparison:result},{actual:'A',predicted:'A'}];
  check(matrixData(scoreRows(trials,'predicted')).total===2,'legacy result');
  check(matrixData(scoreRows(trials,'paired')).correct===0,'k-NN pair');
  const forest=matrixData(scoreRows(trials,'forest'));

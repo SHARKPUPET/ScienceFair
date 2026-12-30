@@ -59,7 +59,7 @@ dialog { width:min(600px,92vw); max-height:85vh; overflow:auto; background:var(-
 dialog::backdrop { background:#0006; }
 .release-list { padding-left:20px; line-height:1.6; }
 </style></head><body>
-<header><div><div class="app-identity"><h1>Surface Vibration Lab</h1><button type="button" id="versionButton" class="version-link" aria-haspopup="dialog">v2.8.0 · Z-axis</button></div><p class="release-date">Updated December 13, 2026</p><p>Record, teach, and identify materials.</p></div><a href="https://sharkpupet.github.io/material-explorer/" rel="noopener" target="_blank">Material Explorer ↗</a></header>
+<header><div><div class="app-identity"><h1>Surface Vibration Lab</h1><button type="button" id="versionButton" class="version-link" aria-haspopup="dialog">v2.9.0 · Z-axis</button></div><p class="release-date">Updated December 30, 2026</p><p>Record, teach, and identify materials.</p></div><a href="https://sharkpupet.github.io/material-explorer/" rel="noopener" target="_blank">Material Explorer ↗</a></header>
 <div aria-label="Lab views" class="view-tabs" role="tablist">
 <button aria-controls="dashboard" aria-selected="true" id="dashboardTab" role="tab" type="button">Dashboard</button>
 <button aria-controls="advanced" aria-selected="false" id="advancedTab" role="tab" tabindex="-1" type="button">Advanced</button>
@@ -127,6 +127,8 @@ dialog::backdrop { background:#0006; }
 <div class="actions"><label id="forestFile" hidden>Load saved forest (optional) <input type="file" id="liveModel" accept=".json,application/json"></label>
 <label>Overlap <select id="liveOverlap"><option value="90">90%</option><option value="75">75%</option><option value="50">50%</option><option value="0">0%</option></select></label>
 <label><input id="liveEnabled" type="checkbox" style="display:inline" checked> Live predictions</label></div>
+<label><input id="steady" type="checkbox" checked style="display:inline"> Stabilize live guesses over three windows</label>
+<p class="hint" id="liveRanking"></p>
 <p id="liveTiming" class="hint"></p><p id="livePrediction" class="result">Train a forest or load a saved model.</p>
 </section><section id="liveSignal"><h2>Vertical vibration · Z axis</h2><div class="values"><span>Amplitude <b id="bump">—</b></span></div><canvas aria-label="Live surface vibration amplitude graph" id="graph"></canvas><p class="hint">Latest 500 readings. Align Z vertically and apply repeatable up-and-down vibration with the platter stopped.</p><details><summary>What does this measure?</summary><p>Z vibration amplitude is the absolute difference between Z acceleration and a slowly changing Z baseline. Keep sensor orientation fixed. Units match your sketch.</p></details></section><section id="results"><h2>Test results</h2><h3>Confusion matrix</h3>
 <label>Show predictions from <select id="scoreView">
@@ -159,9 +161,9 @@ dialog::backdrop { background:#0006; }
 </main>
 <dialog id="versionDialog" aria-labelledby="versionTitle">
  <form method="dialog" style="text-align:right"><button autofocus>Close</button></form>
- <h2 id="versionTitle">Surface Vibration Lab · v2.8.0</h2>
- <p>Released December 13, 2026 · Z-axis vibration</p>
- <ul class="release-list"><li>Compare both models on the same tests and check recording quality.</li><li>Automatic spike removal with raw signal comparison.</li><li>Review individual errors, correct labels and view all saved tests.</li><li>Corrected the release date shown in this window.</li><li>Train and save a live random forest in your browser.</li><li>Live weighted k-NN for taught materials and support for multiclass FFT forests.</li><li>Live FFT random forest predictions with adjustable overlap.</li><li>Keep Guess + Teach scores visible in the confusion matrix after training.</li><li>Optionally teach a Guess recording after confirming its actual material.</li><li>Use larger browser storage for saved test recordings.</li><li>Reset the session’s recorded samples from the recording panel.</li><li>Adjustable 100–2,000 Hz capture with the new Arduino sketch, device timing, and live rate diagnostics.</li>
+ <h2 id="versionTitle">Surface Vibration Lab · v2.9.0</h2>
+ <p>Released December 30, 2026 · Z-axis vibration</p>
+ <ul class="release-list"><li>Stabilize live guesses, flag close matches and limit sensitivity to tiny feature differences.</li><li>Compare both models on the same tests and check recording quality.</li><li>Automatic spike removal with raw signal comparison.</li><li>Review individual errors, correct labels and view all saved tests.</li><li>Corrected the release date shown in this window.</li><li>Train and save a live random forest in your browser.</li><li>Live weighted k-NN for taught materials and support for multiclass FFT forests.</li><li>Live FFT random forest predictions with adjustable overlap.</li><li>Keep Guess + Teach scores visible in the confusion matrix after training.</li><li>Optionally teach a Guess recording after confirming its actual material.</li><li>Use larger browser storage for saved test recordings.</li><li>Reset the session’s recorded samples from the recording panel.</li><li>Adjustable 100–2,000 Hz capture with the new Arduino sketch, device timing, and live rate diagnostics.</li>
   <li>Graph and classifier use baseline-removed Z-axis vibration.</li>
   <li>Separate storage for Z-axis training, with earlier model backups available.</li>
   <li>Compact recording workflow styled after Material Explorer.</li>
@@ -348,28 +350,49 @@ function features(samples, report = aiEvent, clean = false){
  report('Features calculated',Object.fromEntries(['mean','standardDeviation','percentile10','median','percentile90','percentile99','rms','burstsPerSecond'].map((name,i)=>[name,result[i]])));
  return result;
 }
-function classify(f, candidates=guessExamples(), report = aiEvent, excludeId = completed?.id){
+function voteShares(votes){
+ const total=votes.reduce((sum,p)=>sum+p[1],0);
+ return total>0 ? votes.map(([name,v])=>[name,v/total]).sort((a,b)=>b[1]-a[1]) : [];
+}
+function combineVotes(history, votes, limit){
+ history.push(votes);
+ while(history.length>limit) history.shift();
+ const totals=new Map();
+ for(const window of history) for(const [name,v] of window) totals.set(name,(totals.get(name)||0)+v);
+ return voteShares([...totals]);
+}
+function closeMatch(ranked){
+ return ranked.length>1 && ranked[0][1]-ranked[1][1]<0.15;
+}
+function describeVotes(ranked){
+ return ranked.slice(0,2).map(([name,v])=>name+' '+(100*v).toFixed(1)+'%').join(' · ')+' of vote weight';
+}
+function classify(f, candidates=guessExamples(), report = aiEvent, excludeId = completed?.id, shares=null){
  const examples=candidates.filter(e=>excludeId == null || e.id !== excludeId);
  const labels=new Set(examples.map(e=>e.label));if(labels.size<2){report('Cannot classify: teach at least two materials');return null;}
  report('Comparing with training examples',{examples:examples.length,materials:labels.size});
  const means=f.map((_,j)=>examples.reduce((sum,e)=>sum+e.features[j],0)/examples.length);
- const scales=means.map((m,j)=>Math.max(1e-6,Math.sqrt(examples.reduce((sum,e)=>sum+(e.features[j]-m)**2,0)/examples.length)));
+ // One accelerometer count for amplitudes, one burst per 10-second trial for rate.
+ const scales=means.map((m,j)=>Math.max(j===7 ? 0.1 : 0.016,Math.sqrt(examples.reduce((sum,e)=>sum+(e.features[j]-m)**2,0)/examples.length)));
  report('Scaling distances using training variability',{scales});
  const nearest=examples.map(e=>({label:e.label,d:Math.sqrt(f.reduce((sum,x,j)=>sum+((x-e.features[j])/scales[j])**2,0))})).sort((a,b)=>a.d-b.d).slice(0,3);
  report('Nearest recordings — smaller distance means more similar',nearest);
  const votes=new Map();for(const e of nearest)votes.set(e.label,(votes.get(e.label)||0)+1/(e.d+0.01));
- const ranked=[...votes].sort((a,b)=>b[1]-a[1]);report('Weighted votes — these are not probabilities',ranked.map(([material,weight])=>({material,weight})));report('Prediction selected',{material:ranked[0][0]});return ranked[0][0];
+ const ranked=[...votes].sort((a,b)=>b[1]-a[1]);if(shares) shares.push(...voteShares(ranked));report('Weighted votes — these are not probabilities',ranked.map(([material,weight])=>({material,weight})));report('Prediction selected',{material:ranked[0][0]});return ranked[0][0];
 }
 function predict(f){
  let winner;
  if(completed?.mode==='guess'){
   if (!completed.prediction) {
    const candidates = trialGuessExamples ?? guessExamples();
-   winner = classify(useClean(candidates) ? completed.cleanFeatures : f, candidates);
-   if (winner) completed.prediction = {spikeFilter:useClean(candidates),label: winner, model: modelSignature(candidates), time: new Date().toISOString()};
+   const shares=[];
+   winner = classify(useClean(candidates) ? completed.cleanFeatures : f, candidates,aiEvent,completed.id,shares);
+   if (winner) completed.prediction = {shares,spikeFilter:useClean(candidates),label: winner, model: modelSignature(candidates), time: new Date().toISOString()};
   }
   winner=completed.prediction?.label;if(winner)aiEvent('Using locked test prediction',{material:winner});
  }else winner=classify(useClean(guessExamples()) ? completed.cleanFeatures : f);
+ const ranked=completed?.prediction?.shares;
+ if(winner && ranked?.length) return (closeMatch(ranked)?'Close match · ':'k-NN · ')+describeVotes(ranked)+'. Confirm the actual material below.';
  return winner?'Closest learned material: '+winner+'. Confirm the actual material below to score this test.':'Include at least two trained materials before predicting.';
 }
 function signalQuality(samples, rate) {
@@ -514,7 +537,7 @@ function guessExamples() {
  return useClean(selected) ? selected.map(e=>({...e,features:e.cleanFeatures})) : selected;
 }
 function modelSignature(examples = guessExamples()) {
- return JSON.stringify({signalMode:'z-highspeed-8bit',sampleRate:sensorRate,examples:examples.map(example => [example.label, example.features])});
+ return JSON.stringify({classifier:'knn-resolution-v1',signalMode:'z-highspeed-8bit',sampleRate:sensorRate,examples:examples.map(example => [example.label, example.features])});
 }
 function updateGuessChoicesStatus() {
  if ($('liveMethod').onchange) resetLive();
@@ -731,7 +754,7 @@ function renderEvaluation(){
  renderReviews(results);
  if ($('scope').value === 'all') $('evaluationMaterials').textContent = 'Combined history across models and rates. This accuracy covers multiple evaluations.';
  else if (results.length > currentResults.length) {
-  $('evaluationMaterials').textContent += ' · Includes Guess + Teach trials scored before their examples were added.';
+  $('evaluationMaterials').textContent += ' · Includes earlier Guess + Teach trials, possibly from older classifier versions.';
  }
  $('accuracy').textContent=data.total?accuracyText(data):'No scored tests for this model yet.';
  renderMatrix($('matrix'), data, 'Full confusion matrix');
@@ -873,7 +896,7 @@ $('score').onclick=()=>{
  if(testResults.length>=5000){log('Test storage limit reached. Export results and clear an evaluation.');return;}
  const willTeach = $('teachAfterGuess').checked && learned.length < 2000 &&
   !learned.some(example => example.id === completed.id);
- testResults.push({quality:completed.quality,comparison:completed.comparison,spikeFilter:completed.prediction.spikeFilter,usedForTraining:willTeach,id:completed.id,actual,predicted:completed.prediction.label,model:completed.prediction.model,time:completed.prediction.time,features:[...completed.features],duration:completed.duration,sampleCount:completed.samples,sampleRate:completed.sampleRate,signalMode:completed.signalMode,sensorData:completed.sensorData?.map(s=>({...s}))||null});saveTests();aiEvent('Test result and recording saved',{material:actual,predicted:completed.prediction.label,samples:completed.sensorData?.length||0});
+ testResults.push({voteShares:completed.prediction.shares,quality:completed.quality,comparison:completed.comparison,spikeFilter:completed.prediction.spikeFilter,usedForTraining:willTeach,id:completed.id,actual,predicted:completed.prediction.label,model:completed.prediction.model,time:completed.prediction.time,features:[...completed.features],duration:completed.duration,sampleCount:completed.samples,sampleRate:completed.sampleRate,signalMode:completed.signalMode,sensorData:completed.sensorData?.map(s=>({...s}))||null});saveTests();aiEvent('Test result and recording saved',{material:actual,predicted:completed.prediction.label,samples:completed.sensorData?.length||0});
  if (!$('teachAfterGuess').checked || learned.some(example => example.id === completed.id)) return;
  if (learned.length >= 2000) {
   log('Test recorded. The training library is full, so the example was not added.');
@@ -985,7 +1008,7 @@ function liveFeatures(signal) {
  }
  return bands.map(power => Math.log1p(Math.sqrt(power) * 1000));
 }
-function livePredict(model, features) {
+function livePredict(model, features, shares=null) {
  // Scikit-learn casts decision inputs to float32 and averages leaf probabilities.
  const totals = new Float64Array(model.classes.length);
  for (const tree of model.trees) {
@@ -1001,6 +1024,7 @@ function livePredict(model, features) {
    for (let i = 0; i < totals.length; i++) totals[i] += node[i + 1];
   }
  }
+ if(shares) shares.push(...voteShares(model.classes.map((name,i)=>[name,totals[i]])));
  return model.classes[totals.indexOf(Math.max(...totals))];
 }
 function validLiveModel(model) {
@@ -1153,7 +1177,11 @@ let liveReady = false;
 let liveExamples = [];
 const quietLive = () => {};
 $('denoise').onchange = () => {resetLive();renderEvaluation();};
+const liveHistory=[];
+$('steady').onchange=resetLive;
 function resetLive() {
+ liveHistory.length=0;
+ $('liveRanking').textContent='';
  const forest = $('liveMethod').value === 'forest';
  $('forestFile').hidden = !forest;
  $('forestControls').hidden = !forest;
@@ -1190,14 +1218,24 @@ function updateLive(sample) {
  } else if (++liveSince < liveStride()) return;
  liveSince = 0;
  const signal = Float64Array.from(liveBuffer, (_, i) => liveBuffer[(liveCursor + i) % LIVE_WINDOW]);
- let winner;
+ const votes=[];
+ const recent=points.slice(-LIVE_WINDOW);
+ if(recent.length===LIVE_WINDOW && recent.every(p=>p.z===recent[0].z)){
+  liveHistory.length=0;
+  $('liveRanking').textContent='';
+  $('livePrediction').textContent='No changing Z readings. Check contact and movement.';
+  return;
+ }
  if ($('liveMethod').value === 'forest') {
-  winner = livePredict(liveModel, liveFeatures(liveModel.spikeFilter===true ? removeSpikes(signal) : signal));
+  livePredict(liveModel, liveFeatures(liveModel.spikeFilter===true ? removeSpikes(signal) : signal),votes);
  } else {
   const samples = Array.from(signal, (bump, i) => ({bump, t: i / sensorRate}));
-  winner = classify(features(samples, quietLive, useClean(liveExamples)), liveExamples, quietLive, null);
+  classify(features(samples, quietLive, useClean(liveExamples)), liveExamples, quietLive, null,votes);
  }
- $('livePrediction').textContent = 'Live guess: ' + winner;
+ const ranked=combineVotes(liveHistory,votes,$('steady').checked?3:1);
+ $('liveRanking').textContent=ranked.length ? describeVotes(ranked)+' · '+liveHistory.length+(liveHistory.length===1?' window.':' windows.')+' Vote weight is not measured accuracy.' : '';
+ $('livePrediction').textContent=!ranked.length?'Waiting for a usable signal.':closeMatch(ranked)?
+   'Close match · '+ranked[0][0]+' or '+ranked[1][0]:'Live guess: '+ranked[0][0];
 }
 $('liveModel').onchange = async event => {
  const input = event.currentTarget;

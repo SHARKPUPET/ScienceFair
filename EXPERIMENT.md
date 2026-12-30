@@ -14,3 +14,9 @@ Weighted k-NN uses up to three nearest examples and eight whole-recording featur
 Report counts and accuracy per material alongside overall accuracy. Synthetic checks verify software behavior only. Validate timing, mounting, noise sensitivity and accuracy with the physical Arduino setup before making performance claims.
 
 Run `node tests/dashboard.cjs` from the repository root to repeat the synthetic checks.
+
+## Interpreting live guesses in v2.9.0
+
+Live mode averages normalized votes from up to three recent windows by default. Turn stabilization off for faster response. A gap below 15 percentage points between the top two vote shares triggers a close-match warning. This is a display rule, not a calibrated probability. A flat 500-reading Z window clears the live guess. A moving sensor can still pick a known material when touching an unfamiliar surface.
+
+For weighted k-NN, the minimum distance scaling factor is one accelerometer step (0.016 g) for amplitude features and 0.1 bursts per second for the burst rate. This limits the influence of nearly constant features. Older scores remain available under All saved tests. Collect fresh trials to evaluate this change. The synthetic phase-shift checks use two generated signals and do not estimate real material accuracy.
