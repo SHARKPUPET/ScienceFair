@@ -1,0 +1,100 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Surface Vibration Lab • Trial report</title>
+<style>body{font:16px/1.5 system-ui;margin:4vw auto;padding:0 4vw;max-width:960px;color:#202425}h1{letter-spacing:-1px}section{margin:22px 0;padding:18px;background:#f1f3f3;border-radius:12px}label{display:block;margin:12px 0}button{padding:10px 18px;background:#234845;color:white;border:none;border-radius:7px}table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:8px;border:1px solid #bbb;text-align:center;overflow-wrap:anywhere}th{background:#e7efed}strong{color:#17524c}article{break-inside:avoid}#out{overflow:auto}meter{width:80px;vertical-align:middle}@media print{section{display:none}body{padding:0}#out{overflow:visible}}</style>
+<h1>Surface identification</h1><p>Paired trial report • Weighted k-NN and FFT random forest</p>
+<section><p>Files stay in this browser. Use the dashboard’s <b>Export test results CSV</b> and your completed trial sheet saved as comma-separated CSV. Mark included test rows YES in the include column. Enter exact material names and trial IDs. Keep training rows out of the analysis.</p>
+<label>Test results <input type=file id="scores" accept=".csv"></label>
+<label>Completed trial sheet <input type=file id="plan" accept=".csv"></label>
+<button id="go">Build report</button> <button onclick="window.print()">Print / Save PDF</button>
+<p role="status" id="msg"></p></section><div id="out"></div>
+<script>
+function parse(text){
+ const rows=[];let line=[],field='',quoted=false;
+ for(let i=0;i<=text.length;i++){
+  const c=text[i]??'\n';
+  if(c==='"'){if(quoted && text[i+1]==='"'){field+='"';i++}else quoted=!quoted}
+  else if(!quoted && (c===','||c==='\n')){
+   line.push(field.trim());field='';
+   if(c==='\n'){if(line.some(Boolean))rows.push(line);line=[]}
+  }else field+=c;
+ }
+ if(quoted || !rows.length)throw Error('Check CSV formatting.');
+ const headers=rows.shift();
+ if(rows.some(r=>r.length!==headers.length))throw Error('CSV row length differs from header.');
+ return rows.map(r=>Object.fromEntries(headers.map((h,i)=>[h,r[i]])));
+}
+function selectTrials(results,plan){
+ const index=new Map(),seen=new Set(),paired=[];
+ for(const r of results){
+  if(!r.trial_id||index.has(r.trial_id))throw Error('Missing or repeated result ID.');
+  index.set(r.trial_id,r);
+ }
+ const training=new Set(plan.filter(p=>p.phase==='train').map(p=>p.trial_id).filter(Boolean));
+ for(const p of plan.filter(p=>p.phase==='test' && p.include?.toUpperCase()==='YES')){
+  const r=index.get(p.trial_id);
+  if(!r||!r.predicted||!r.forest_prediction||!r.actual||r.actual!==p.material||seen.has(p.trial_id)||training.has(p.trial_id))
+   throw Error('Check trial '+p.order+' for a missing prediction, reused ID or incorrect label.');
+  seen.add(p.trial_id);paired.push(r);
+ }
+ if(!paired.length)throw Error('No paired test trials selected. Check the include column.');
+ for(const key of ['model_version','forest_id','knn_filter','forest_filter']){
+  if(new Set(paired.map(r=>r[key])).size!==1)throw Error('Different '+key+' values. Select one fixed experiment.');
+ }
+ return paired;
+}
+function summarize(rows,key){
+ const labels=[...new Set(rows.flatMap(r=>[r.actual,r[key]]))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
+ const cells=labels.map(a=>labels.map(b=>rows.filter(r=>r.actual===a&&r[key]===b).length));
+ return {labels,cells,correct:rows.filter(r=>r.actual===r[key]).length};
+}
+const byId=id=>document.getElementById(id);
+function add(parent,tag,value){const e=document.createElement(tag);e.textContent=value??'';parent.append(e);return e}
+function pct(n,d){return d?(100*n/d).toFixed(1)+'%':'—'}
+function render(rows){
+ const out=byId('out');
+ add(out,'h2',rows.length+' paired recordings');
+ const rates=rows.map(r=>Number(r.measured_hz)).filter(x=>x>0);
+ add(out,'p',(rates.length?'Measured rate '+Math.min(...rates).toFixed(1)+'–'+Math.max(...rates).toFixed(1)+' Hz across '+rates.length+' trials. ':'')+'Forest ties '+rows.filter(r=>r.forest_tie==='true').length+'. Each recording counts once. Rows show actual material and columns show predictions.');
+ for(const [key,name] of [['predicted','Weighted k-NN'],['forest_prediction','FFT random forest']]){
+  const {labels,cells,correct}=summarize(rows,key),box=add(out,'article');
+  add(box,'h2',name+' · '+correct+'/'+rows.length+' correct · '+pct(correct,rows.length));
+  const table=add(box,'table'),head=add(table,'tr');
+  for(const l of ['Actual ↓',...labels,'Recall'])add(head,'th',l);
+  cells.forEach((line,i)=>{
+   const tr=add(table,'tr'),n=line.reduce((a,b)=>a+b,0);
+   add(tr,'th',labels[i]);line.forEach((v,j)=>{const cell=add(tr,'td',v);if(v)cell.style.background=i===j?'#c2e8de':'#ffe0ca'});
+   const td=add(tr,'td',pct(line[i],n)+' ');
+   if(n)add(td,'meter').value=line[i]/n;
+  });
+ }
+ add(out,'h2','Neighboring grades in the tested set and the coarsest–finest pair');
+ add(out,'p','Direct swaps in either direction, divided by all trials of the two grades. Guesses outside the pair count in the overall matrices above.');
+ const grades=['P80','P120','P220','P800','P1000','P1500'];
+ const pairs=add(out,'table'),header=add(pairs,'tr');
+ for(const title of ['Pair','k-NN swaps','Forest swaps'])add(header,'th',title);
+ for(const [a,b] of [...grades.slice(1).map((g,i)=>[grades[i],g]),[grades[0],grades.at(-1)]]){
+  const tr=add(pairs,'tr');
+  add(tr,'th',a+' / '+b);
+  for(const key of ['predicted','forest_prediction']){
+   const ab=rows.filter(r=>r.actual===a),ba=rows.filter(r=>r.actual===b);
+   const errors=ab.filter(r=>r[key]===b).length+ba.filter(r=>r[key]===a).length;
+   add(tr,'td',ab.length&&ba.length?errors+' / '+(ab.length+ba.length):'Incomplete');
+  }
+ }
+ const both=rows.filter(r=>r.knn_raw&&r.knn_filtered);
+ if(both.length)add(out,'p','k-NN filter comparison over '+both.length+' paired trials. Off '+pct(summarize(both,'knn_raw').correct,both.length)+' • On '+pct(summarize(both,'knn_filtered').correct,both.length));
+ add(out,'h2','Errors to review');
+ const errors=rows.filter(r=>r.actual!==r.predicted||r.actual!==r.forest_prediction);
+ if(!errors.length)add(out,'p','No errors in the selected trials.');
+ for(const r of errors)add(out,'p',r.trial_id+' · Actual '+r.actual+' · k-NN '+r.predicted+' · Forest '+r.forest_prediction);
+ add(out,'p','Results apply to these trials. Repeated scans of one piece may be correlated. Check specimen separation, settings and trial exclusions in your log.');
+}
+byId('go').onclick=async()=>{
+ byId('out').replaceChildren();
+ try{
+  const read=async id=>{const file=byId(id).files[0];if(!file)throw Error('Choose both CSV files.');return parse(await file.text())};
+  const rows=selectTrials(await read('scores'),await read('plan'));render(rows);
+  byId('msg').textContent='Report ready. Check the included trial count before printing.';
+ }catch(e){byId('msg').textContent=e.message}
+};
+</script></html>

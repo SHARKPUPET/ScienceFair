@@ -8,6 +8,9 @@ function part(a,b){
  return script.slice(begin,end);
 }
 const source=[
+ part('function fitsTrial','function ui('),
+ part('function recordingCSV','function renderRecordingDownloads'),
+ part('function field(', "$('export').onclick"),
  part('function removeSpikes','function predict('),
  part('function signalQuality','function finishTrial'),
  part('function matrixLabels','function renderMatrix('),
@@ -18,6 +21,22 @@ const source=[
 function run(){
  function check(ok,name){if(!ok)throw Error(name)}
  const quiet=()=>{};
+ check(fitsTrial(60000,2000)&&!fitsTrial(80000,2000),'trial cap');
+ if(process.argv.includes('--volume')){
+  let rows=0, batches=0, readings=0, bytes=0;
+  const samples=Array.from({length:20000},(_,i)=>({t:i/2000,device:i*500,x:0,y:0,z:1,bump:Math.abs(Math.sin(i*.05))}));
+  for(let i=0;i<150;i++){
+   if(i===90 || !fitsTrial(rows,2000)){batches++;rows=0}
+   const csv=recordingCSV({id:'sim-'+i,mode:i<90?'train':'guess',material:'slot'+(i%6),samples});
+   const count=csv.split(String.fromCharCode(10)).length-1;
+   check(count===20000,'export size');
+   bytes+=csv.length;
+   readings+=count;
+   rows+=count;
+  }
+  check(batches+1===38 && readings===3000000,'six material schedule');
+  console.log({readings,batches:batches+1,syntheticCSVBytes:bytes});
+ }
  function fixture(id,label,k,phase){
   const sensorData=Array.from({length:1000},(_,i)=>({bump:1+0.5*Math.sin(i*2*Math.PI*k/500+phase),t:i/100}));
   return {id,label,sensorData,sampleRate:100,features:features(sensorData,quiet),cleanFeatures:features(sensorData,quiet,true)};
@@ -56,5 +75,5 @@ function run(){
  const q=signalQuality(signal,100);
  check(q.spikes===1 && q.gaps===1 && q.measuredHz<100 && signal[30].bump===100,'quality');
 }
-new Function('postMessage',source+'\n('+run.toString()+')()')(()=>{});
+new Function('postMessage','process','console',source+'\n('+run.toString()+')()')(()=>{},process,console);
 console.log('Dashboard synthetic checks passed');
