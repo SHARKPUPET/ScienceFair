@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Surface Vibration Lab • Trial report</title>
-<style>body{font:16px/1.5 system-ui;margin:4vw auto;padding:0 4vw;max-width:960px;color:#202425}h1{letter-spacing:-1px}section{margin:22px 0;padding:18px;background:#f1f3f3;border-radius:12px}label{display:block;margin:12px 0}button{padding:10px 18px;background:#234845;color:white;border:none;border-radius:7px}table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:8px;border:1px solid #bbb;text-align:center;overflow-wrap:anywhere}th{background:#e7efed}strong{color:#17524c}article{break-inside:avoid}#out{overflow:auto}meter{width:80px;vertical-align:middle}@media print{section{display:none}body{padding:0}#out{overflow:visible}}</style>
+<style>body{font:16px/1.5 system-ui;margin:4vw auto;padding:0 4vw;max-width:960px;color:#202425}h1{letter-spacing:-1px}section{margin:22px 0;padding:18px;background:#f1f3f3;border-radius:12px}label{display:block;margin:12px 0}button{padding:10px 18px;background:#234845;color:white;border:none;border-radius:7px}table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:8px;border:1px solid #bbb;text-align:center;overflow-wrap:anywhere}th{background:#e7efed}strong{color:#17524c}article{break-inside:avoid}#out{overflow:auto}meter{width:80px;vertical-align:middle}@media print{section{display:none}body{padding:0}#out{overflow:visible}}.bar{width:100%;height:14px;border-bottom:1px solid #999;display:inline-block;text-align:left}.bar span{display:block;height:0;border-top:12px solid #12675c}.bar .forest{border-color:#724994}.chart{table-layout:fixed}.chart th:first-child{width:15%}.chart td{text-align:left;font-variant-numeric:tabular-nums}.chart small{display:block}.chart th{overflow-wrap:normal}@media print{.chart td,.chart th{padding:5px}.chart{font-size:12px}}</style>
 <h1>Surface identification</h1><p>Paired trial report • Weighted k-NN and FFT random forest</p>
 <section><p>Files stay in this browser. Use the dashboard’s <b>Export test results CSV</b> and your completed trial sheet saved as comma-separated CSV. Mark included test rows YES in the include column. Enter exact material names and trial IDs. Keep training rows out of the analysis.</p>
 <label>Test results <input type=file id="scores" accept=".csv"></label>
@@ -55,6 +55,25 @@ function render(rows){
  add(out,'h2',rows.length+' paired recordings');
  const rates=rows.map(r=>Number(r.measured_hz)).filter(x=>x>0);
  add(out,'p',(rates.length?'Measured rate '+Math.min(...rates).toFixed(1)+'–'+Math.max(...rates).toFixed(1)+' Hz across '+rates.length+' trials. ':'')+'Forest ties '+rows.filter(r=>r.forest_tie==='true').length+'. Each recording counts once. Rows show actual material and columns show predictions.');
+ const graph=add(out,'article');
+ add(graph,'h2','Correct identifications by grit');
+ add(graph,'p','Recall (%) • Each bar runs from 0 to 100%. Counts show correct guesses out of all tests of the actual grit.');
+ const chart=add(graph,'table');chart.className='chart';
+ const top=add(chart,'tr');
+ for(const header of ['Grit','Weighted k-NN','FFT random forest'])add(top,'th',header);
+ const actualLabels=[...new Set(rows.map(r=>r.actual))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
+ for(const name of actualLabels){
+  const group=rows.filter(r=>r.actual===name),tr=add(chart,'tr');
+  add(tr,'th',name);
+  for(const key of ['predicted','forest_prediction']){
+   const correct=group.filter(r=>r[key]===name).length;
+   const td=add(tr,'td'),track=add(td,'div'),bar=add(track,'span');
+   track.className='bar';bar.className=key==='predicted'?'knn':'forest';
+   bar.style.width=(100*correct/group.length)+'%';
+   add(td,'small',pct(correct,group.length)+' ('+correct+'/'+group.length+')');
+  }
+ }
+ add(graph,'p','With ten trials per grit, one changed result moves that grit’s recall by ten percentage points. Repeated passes on one specimen may be correlated.');
  for(const [key,name] of [['predicted','Weighted k-NN'],['forest_prediction','FFT random forest']]){
   const {labels,cells,correct}=summarize(rows,key),box=add(out,'article');
   add(box,'h2',name+' · '+correct+'/'+rows.length+' correct · '+pct(correct,rows.length));

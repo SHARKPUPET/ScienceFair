@@ -44,7 +44,8 @@ Day 13 • Rehearse three times with someone choosing the sample. Verify offline
 - [x] Randomized sheets, export capacity check, report calculator and presentation draft
 - [x] Synthetic per-recording CSV volume and report arithmetic checks
 - [ ] Real Mac pilot with USB, browser storage, downloaded files and full forest training
-- [ ] Actual material key, independent trials, paired scores and final charts
+- [x] Six-grit sheet and simulated 750 Hz train, recover, test and report workflow
+- [ ] Verify grit markings, independent trials, paired scores and final charts
 - [ ] Board conclusions, rehearsal and backup verification
 
 ## Rate check
@@ -54,3 +55,18 @@ A 2,000 Hz request allows 500 microseconds per reading. The Uno sketch polls the
 Pass requires at least ten seconds of device timestamps, measured rate within 2% of the request, browser throughput within 5%, no nonpositive intervals or gaps over 1.5 nominal periods, no reported skipped slots or I²C errors and at least nine seconds of firmware statistics. Statistics are per reporting interval and may partly overlap the start. Browser timing measures average delivery, not precise USB latency. Recheck under load. This tests delivery, not vibration bandwidth or aliasing.
 
 If 750 Hz is the stable option, use 750 for every recording, train both models at 750 and expect about 7,500 readings per 10 seconds. A 500-reading window then covers about 0.67 s. Keep the same trial schedule. Save the requested and measured rates in the log.
+
+## Recovery and preflight
+
+If a normal recording stops early, leave the tab open. Export recordings CSV before resetting. Mark that run invalid and keep the file separately for diagnosis. A rate check alone does not save a recording.
+
+For the Mac pilot, use a separate browser profile. Try P80 and P1500 with three training contacts each. Export the first four and the last two separately. Save the k-NN model backup. Reload, check the training list, recover the two CSV batches, fit the forest on six training recordings and save the forest. Record one new test per grit, confirm the labels without teaching and export the results. Reload, load the saved forest and check that the two scores and their raw downloads are still present. If anything is missing, keep your files and diagnose the problem before starting the main experiment.
+
+## Reproducible software checks
+
+Run from the repository root with Node.js.
+
+- `node tests/rate.cjs` exercises generated serial messages.
+- `node tests/dashboard.cjs --volume` checks classification and CSV size at 20,000 samples per recording.
+- `node tests/report.cjs` checks counts, chart labels, pair swaps and rejection of invalid inputs.
+- `node tests/pilot.cjs` simulates all 150 trials at a nominal 750 Hz. It uses artificial periodic signals, reloads serialized features, recovers training amplitudes, fits the browser forest and passes 60 scored trials through the CSV report parser. It serializes each trial separately to limit memory. The DOM, local storage, file downloads and IndexedDB are simulated. This check cannot measure browser storage quota, sensor fidelity, speed on the target laptop or actual identification accuracy.

@@ -21,6 +21,7 @@ function run(csv){
  check(selected.length===60 && summarize(selected,'forest_prediction').correct===60 && summarize(selected,'predicted').correct===50);
  render(selected);
  check(document.values.includes('10 / 20'));
+ check(document.values.includes('0.0% (0/10)') && document.values.includes('100.0% (10/10)'));
  let rejected=0;
  for(const bad of [[...scores,scores[0]],scores.slice(1),[{...scores[0],forest_id:'other'},...scores.slice(1)]]){try{selectTrials(bad,plan)}catch(e){rejected++}}
  check(rejected===3);
