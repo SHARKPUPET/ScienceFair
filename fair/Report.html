@@ -1,0 +1,185 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Surface Vibration Lab • Trial report</title>
+<style>body{font:16px/1.5 system-ui;margin:4vw auto;padding:0 4vw;max-width:960px;color:#202425}h1{letter-spacing:-1px}section{margin:22px 0;padding:18px;background:#f1f3f3;border-radius:12px}label{display:block;margin:12px 0}button{padding:10px 18px;background:#234845;color:white;border:none;border-radius:7px}table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:8px;border:1px solid #bbb;text-align:center;overflow-wrap:anywhere}th{background:#e7efed}strong{color:#17524c}article{break-inside:avoid}#out{overflow:auto}meter{width:80px;vertical-align:middle}@media print{section{display:none}body{padding:0}#out{overflow:visible}}.bar{width:100%;height:14px;border-bottom:1px solid #999;display:inline-block;text-align:left}.bar span{display:block;height:0;border-top:12px solid #12675c}.bar .forest{border-color:#724994}.chart{table-layout:fixed}.chart th:first-child{width:15%}.chart td{text-align:left;font-variant-numeric:tabular-nums}.chart small{display:block}.chart th{overflow-wrap:normal}@media print{.chart td,.chart th{padding:5px}.chart{font-size:12px}}</style>
+<h1>Surface identification</h1><p>Paired trial report • Weighted k-NN and FFT random forest</p>
+<section><p>Files stay in this browser. Use the dashboard’s <b>Export test results CSV</b> and your completed trial sheet saved as comma-separated CSV. Mark included test rows YES in the include column. Enter exact material names and trial IDs. Keep training rows out of the analysis.</p>
+<label>Test results <input type=file id="scores" accept=".csv"></label>
+<label>Completed trial sheet <input type=file id="plan" accept=".csv"></label>
+<button id="go">Build report</button> <button onclick="window.print()">Print / Save PDF</button>
+<p role="status" id="msg"></p></section><section><h2>Compare two recordings</h2>
+<p>Use the CSV button beside each individual test in Review test recordings. Choose the first valid test of each grade in advance. Each trace shows the same 250 ms interval starting 4 seconds into the trial.</p>
+<label>Recording A <input id="waveA" type="file" accept=".csv"></label>
+<label>Recording B <input id="waveB" type="file" accept=".csv"></label>
+<button id="plot">Plot recordings</button> <button id="removePlot">Clear traces</button>
+<p id="plotStatus" role="status"></p></section>
+<article id="waves"></article><div id="out"></div>
+<script>
+function parse(text){
+ const rows=[];let line=[],field='',quoted=false;
+ for(let i=0;i<=text.length;i++){
+  const c=text[i]??'\n';
+  if(c==='"'){if(quoted && text[i+1]==='"'){field+='"';i++}else quoted=!quoted}
+  else if(!quoted && (c===','||c==='\n')){
+   line.push(field.trim());field='';
+   if(c==='\n'){if(line.some(Boolean))rows.push(line);line=[]}
+  }else field+=c;
+ }
+ if(quoted || !rows.length)throw Error('Check CSV formatting.');
+ const headers=rows.shift();
+ if(rows.some(r=>r.length!==headers.length))throw Error('CSV row length differs from header.');
+ return rows.map(r=>Object.fromEntries(headers.map((h,i)=>[h,r[i]])));
+}
+function selectTrials(results,plan){
+ const index=new Map(),seen=new Set(),paired=[];
+ for(const r of results){
+  if(!r.trial_id||index.has(r.trial_id))throw Error('Missing or repeated result ID.');
+  index.set(r.trial_id,r);
+ }
+ const training=new Set(plan.filter(p=>p.phase==='train').map(p=>p.trial_id).filter(Boolean));
+ for(const p of plan.filter(p=>p.phase==='test' && p.include?.toUpperCase()==='YES')){
+  const r=index.get(p.trial_id);
+  if(!r||!r.predicted||!r.forest_prediction||!r.actual||r.actual!==p.material||seen.has(p.trial_id)||training.has(p.trial_id))
+   throw Error('Check trial '+p.order+' for a missing prediction, reused ID or incorrect label.');
+  seen.add(p.trial_id);paired.push(r);
+ }
+ if(!paired.length)throw Error('No paired test trials selected. Check the include column.');
+ for(const key of ['model_version','forest_id','knn_filter','forest_filter']){
+  if(new Set(paired.map(r=>r[key])).size!==1)throw Error('Different '+key+' values. Select one fixed experiment.');
+ }
+ return paired;
+}
+function summarize(rows,key){
+ const labels=[...new Set(rows.flatMap(r=>[r.actual,r[key]]))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
+ const cells=labels.map(a=>labels.map(b=>rows.filter(r=>r.actual===a&&r[key]===b).length));
+ return {labels,cells,correct:rows.filter(r=>r.actual===r[key]).length};
+}
+function trace(rows){
+ const first=rows[0];
+ if(!first?.actual_material||!first.trial_id||rows.length<2)throw Error('Select a labeled single-recording CSV from the dashboard.');
+ let prev=-1;
+ const points=[];
+ for(const r of rows){
+  const t=Number(r.trial_seconds),value=Number(r.vibration_amplitude);
+  if(!r.trial_seconds||!r.vibration_amplitude||r.trial_id!==first.trial_id||r.actual_material!==first.actual_material||
+     !Number.isFinite(t)||!Number.isFinite(value)||t<=prev||value<0)throw Error('Check the trial ID, label, times and amplitudes.');
+  prev=t;
+  if(t>=4&&t<4.25)points.push([t,value]);
+ }
+ if(+first.trial_seconds!==0||prev<9.5||points.length<2)throw Error('A full 10-second recording is required.');
+ const hz=(rows.length-1)/prev;
+ if(points[0][0]-4>1.5/hz||4.25-points.at(-1)[0]>1.5/hz||points.some(([t],i)=>i>0&&t-points[i-1][0]>1.5/hz))
+  throw Error('Timing gap inside the selected interval. Check the recording.');
+ return {label:first.actual_material,id:first.trial_id,hz,points};
+}
+function drawTraces(a,b){
+ if(a.id===b.id)throw Error('Select two distinct trials.');
+ if(Math.abs(a.hz-b.hz)>.02*Math.min(a.hz,b.hz))throw Error('Choose recordings made at the same rate.');
+ const max=Math.max(.01,Math.ceil(100*Math.max(...[a,b].flatMap(r=>r.points.map(p=>p[1]))))/100);
+ const root=byId('waves');
+ add(root,'h2','Vertical vibration on '+a.label+' and '+b.label);
+ add(root,'p','Amplitude (g) • Absolute Z-axis deviation from the moving baseline, before spike filtering. Both plots use the same scale.');
+ function node(parent,tag,attrs,label){
+  const item=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [key,value] of Object.entries(attrs))item.setAttribute(key,value);
+  if(label!==undefined)item.textContent=label;
+  parent.append(item);
+  return item;
+ }
+ const svg=node(root,'svg',{viewBox:'0 0 800 440',width:'100%',role:'img','aria-label':'Vibration traces from 4.00 to 4.25 seconds for '+a.label+' and '+b.label});
+ for(const [i,r] of [a,b].entries()){
+  const y=32+193*i;
+  node(svg,'text',{x:68,y:y-10,'font-weight':'bold'},r.label+' · '+r.hz.toFixed(1)+' Hz measured');
+  for(const f of [0,.5,1]){
+   const py=y+142*(1-f);
+   node(svg,'line',{x1:66,x2:770,y1:py,y2:py,stroke:'#bbb'});
+   node(svg,'text',{x:58,y:py+5,'text-anchor':'end'},(max*f).toFixed(3));
+  }
+  node(svg,'polyline',{points:r.points.map(([t,v])=>[66+(t-4)*2816,y+142*(1-v/max)].join(',')).join(' '),stroke:i?'#724994':'#12675c','stroke-width':1.6,fill:'none'});
+ }
+ for(let i=0;i<=5;i++)node(svg,'text',{x:66+i*140.8,y:393,'text-anchor':'middle'},(4+i*.05).toFixed(2));
+ node(svg,'text',{x:410,y:423,'text-anchor':'middle'},'Elapsed trial time (s)');
+ for(const r of [a,b])add(root,'div',r.label+' · '+r.id);
+}
+const byId=id=>document.getElementById(id);
+function add(parent,tag,value){const e=document.createElement(tag);e.textContent=value??'';parent.append(e);return e}
+function pct(n,d){return d?(100*n/d).toFixed(1)+'%':'—'}
+function render(rows){
+ const out=byId('out');
+ add(out,'h2',rows.length+' paired recordings');
+ const rates=rows.map(r=>Number(r.measured_hz)).filter(x=>x>0);
+ add(out,'p',(rates.length?'Measured rate '+Math.min(...rates).toFixed(1)+'–'+Math.max(...rates).toFixed(1)+' Hz across '+rates.length+' trials. ':'')+'Forest ties '+rows.filter(r=>r.forest_tie==='true').length+'. Each recording counts once. Rows show actual material and columns show predictions.');
+ const graph=add(out,'article');
+ add(graph,'h2','Correct identifications by grit');
+ add(graph,'p','Recall (%) • Each bar runs from 0 to 100%. Counts show correct guesses out of all tests of the actual grit.');
+ const chart=add(graph,'table');chart.className='chart';
+ const top=add(chart,'tr');
+ for(const header of ['Grit','Weighted k-NN','FFT random forest'])add(top,'th',header);
+ const actualLabels=[...new Set(rows.map(r=>r.actual))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));
+ for(const name of actualLabels){
+  const group=rows.filter(r=>r.actual===name),tr=add(chart,'tr');
+  add(tr,'th',name);
+  for(const key of ['predicted','forest_prediction']){
+   const correct=group.filter(r=>r[key]===name).length;
+   const td=add(tr,'td'),track=add(td,'div'),bar=add(track,'span');
+   track.className='bar';bar.className=key==='predicted'?'knn':'forest';
+   bar.style.width=(100*correct/group.length)+'%';
+   add(td,'small',pct(correct,group.length)+' ('+correct+'/'+group.length+')');
+  }
+ }
+ add(graph,'p','With ten trials per grit, one changed result moves that grit’s recall by ten percentage points. Repeated passes on one specimen may be correlated.');
+ for(const [key,name] of [['predicted','Weighted k-NN'],['forest_prediction','FFT random forest']]){
+  const {labels,cells,correct}=summarize(rows,key),box=add(out,'article');
+  add(box,'h2',name+' · '+correct+'/'+rows.length+' correct · '+pct(correct,rows.length));
+  const table=add(box,'table'),head=add(table,'tr');
+  for(const l of ['Actual ↓',...labels,'Recall'])add(head,'th',l);
+  cells.forEach((line,i)=>{
+   const tr=add(table,'tr'),n=line.reduce((a,b)=>a+b,0);
+   add(tr,'th',labels[i]);line.forEach((v,j)=>{const cell=add(tr,'td',v);if(v)cell.style.background=i===j?'#c2e8de':'#ffe0ca'});
+   const td=add(tr,'td',pct(line[i],n)+' ');
+   if(n)add(td,'meter').value=line[i]/n;
+  });
+ }
+ add(out,'h2','Neighboring grades in the tested set and the coarsest–finest pair');
+ add(out,'p','Direct swaps in either direction, divided by all trials of the two grades. Guesses outside the pair count in the overall matrices above.');
+ const grades=['P80','P120','P220','P800','P1000','P1500'];
+ const pairs=add(out,'table'),header=add(pairs,'tr');
+ for(const title of ['Pair','k-NN swaps','Forest swaps'])add(header,'th',title);
+ for(const [a,b] of [...grades.slice(1).map((g,i)=>[grades[i],g]),[grades[0],grades.at(-1)]]){
+  const tr=add(pairs,'tr');
+  add(tr,'th',a+' / '+b);
+  for(const key of ['predicted','forest_prediction']){
+   const ab=rows.filter(r=>r.actual===a),ba=rows.filter(r=>r.actual===b);
+   const errors=ab.filter(r=>r[key]===b).length+ba.filter(r=>r[key]===a).length;
+   add(tr,'td',ab.length&&ba.length?errors+' / '+(ab.length+ba.length):'Incomplete');
+  }
+ }
+ const both=rows.filter(r=>r.knn_raw&&r.knn_filtered);
+ if(both.length)add(out,'p','k-NN filter comparison over '+both.length+' paired trials. Off '+pct(summarize(both,'knn_raw').correct,both.length)+' • On '+pct(summarize(both,'knn_filtered').correct,both.length));
+ add(out,'h2','Errors to review');
+ const errors=rows.filter(r=>r.actual!==r.predicted||r.actual!==r.forest_prediction);
+ if(!errors.length)add(out,'p','No errors in the selected trials.');
+ for(const r of errors)add(out,'p',r.trial_id+' · Actual '+r.actual+' · k-NN '+r.predicted+' · Forest '+r.forest_prediction);
+ add(out,'p','Results apply to these trials. Repeated scans of one piece may be correlated. Check specimen separation, settings and trial exclusions in your log.');
+}
+byId('removePlot').onclick=()=>{byId('waves').replaceChildren();byId('plotStatus').textContent=''};
+byId('plot').onclick=async()=>{
+ byId('removePlot').onclick();
+ try{
+  const loadTrace=async id=>{
+   const f=byId(id).files[0];
+   if(!f||f.size>12000000)throw Error('Select two individual recording files under 12 MB each.');
+   return trace(parse(await f.text()));
+  };
+  drawTraces(await loadTrace('waveA'),await loadTrace('waveB'));
+  byId('plotStatus').textContent='Traces ready for printing.';
+ }catch(e){byId('plotStatus').textContent=e.message}
+};
+byId('go').onclick=async()=>{
+ byId('out').replaceChildren();
+ try{
+  const read=async id=>{const file=byId(id).files[0];if(!file)throw Error('Choose both CSV files.');return parse(await file.text())};
+  const rows=selectTrials(await read('scores'),await read('plan'));render(rows);
+  byId('msg').textContent='Report ready. Check the included trial count before printing.';
+ }catch(e){byId('msg').textContent=e.message}
+};
+</script></html>
